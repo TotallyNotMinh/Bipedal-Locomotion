@@ -169,3 +169,22 @@ and the fraction of transitions with at least one such component. The single
 SGD pass uses the same actor weights for both distributions, so this KL measures
 the effect of the observation-statistics update. The run also saves the usual
 initial and final evaluations and verifies the final checkpoint.
+
+### Gated M1 and M3 walking and recovery study
+
+In the configured dual-T4 training runtime, run `python -m scripts.run_m3_study` from the repository root. It trains M1 first with 64 environments and 1.28M steps. Each policy must complete at least eight of ten 20-second trials with mean planar tracking error at most 0.15 m/s, independently at 0 and 0.5 m/s. Training uses the existing terrain and push settings. Fixed-command validation disables random pushes. The diagnostic run saves validation results at initialization and every quarter of the budget.
+
+For a new Kaggle session, select **GPU T4 x2** and enable Internet. Open `kaggle/m1-baseline.ipynb`, run its checkout cell and **Load the G1 meshes for training** cell, then run **Set up the training environment**. Attach the robot-assets dataset described above before loading the meshes. Stop before the notebook's M1 experiment cells. In a new code cell, use the Python executable selected by setup:
+
+```python
+subprocess.run(
+    [training_python, "-u", "-m", "scripts.run_m3_study"],
+    cwd=repo, env=env, check=True,
+)
+```
+
+Use a fresh checkout of `m3-kaggle` for this study. If the notebook reuses an older checkout, update it with `git -C /kaggle/working/Bipedal-Locomotion pull --ff-only origin m3-kaggle` before running the study. Save the Kaggle notebook version to retain its `results/m3_walking_study` outputs.
+
+If both duration and tracking improve in both commands but the seed-42 policy misses the threshold, the runner allows one fresh 5.12M-step budget and matches the models at that budget. A failed gate stops the study. Completed runs and paired scores for training seeds 42–44 are in `results/m3_walking_study`. Partial runs are preserved for inspection.
+
+For an existing checkpoint, use `python -m scripts.evaluate_walking RUN NEW_OUTPUT` to save matched trained-policy and zero-action traces. Adding `--final` evaluates the trained policy on 20 separate seeds, including a friction reduction or lateral velocity impulse five seconds into a 0.5 m/s trial. The simulator checks foot-floor friction against active contacts. Recovery time is measured to confirmation of one continuous second within 0.15 m/s. Missing recovery times and incomplete two-second integrations are stored as null.

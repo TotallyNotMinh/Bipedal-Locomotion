@@ -1,6 +1,7 @@
 """Bounded M1 and M3 PPO training with matched initial/final evaluations."""
 
 from contextlib import nullcontext
+from copy import copy, deepcopy
 from functools import partial
 from hashlib import sha256
 from pathlib import Path
@@ -25,6 +26,7 @@ from src.envs.terrain import TerrainGenerator
 from mujoco_playground._src.locomotion.g1 import g1_constants
 
 from src.training.m3_env import HistoryJoystick
+from src.training.walking_metrics import walking_pass
 from src.training.m3_scene import write_scene
 
 TASK = "G1JoystickFlatTerrain"
@@ -107,6 +109,7 @@ def evaluate(env, policy, horizon, *, forward_command=None):
         if forward_command is not None:
             episode.update(mean_forward_mps=forward_speed / length,
                            foot_to_foot_contact=bool(state.data.sensordata[contact_sensor] > 0))
+            episode["walking_pass"] = walking_pass(length == horizon and not episode["fall"], error / length)
         results.append(episode)
     return dict(episodes=results, means={k: float(np.mean([r[k] for r in results]))
                                         for k in ("episode_return", "distance_m", "fall", "tracking_error_mps")})
@@ -146,6 +149,19 @@ def verify_physics(env):
     zero = jp.zeros(env.action_size)
     neutral = step(state, zero)
     driven = step(state, zero.at[0].set(0.5))
+    if env.history_length:
+        width = (state.obs["state"].size - env.history_length * env.action_size) // (env.history_length + 1)
+        np.testing.assert_array_equal(state.obs["state"][width:], 0)
+        prior = state
+        for index in range(env.history_length + 1):
+            action = zero.at[0].set(0.01 * (index + 1))
+            current = step(prior, action)
+            frame = np.asarray(prior.obs["state"])
+            expected = np.concatenate((frame[2 * width + env.action_size:], frame[:width], action))
+            np.testing.assert_array_equal(current.obs["state"][width:], 0 if bool(current.done) else expected)
+            if bool(current.done):
+                break
+            prior = current
     if not float(neutral.data.time) > float(state.data.time):
         raise ValueError("The G1 physics clock did not advance")
     if np.array_equal(neutral.data.qvel, driven.data.qvel):
@@ -266,6 +282,17 @@ def run(args):
     if not all(np.isfinite(x).all() for x in sample.obs.values()):
         raise ValueError("Non-finite initial observation")
 
+    command_env = copy(env)
+    command_env._config = deepcopy(env._config)
+    command_env._config.push_config.enable = False
+
+    def fixed_commands(policy):
+        scenarios = [dict(forward_command_mps=speed, **evaluate(
+            command_env, policy, ppo["episode_length"], forward_command=speed))
+            for speed in FIXED_FORWARD_COMMANDS]
+        passed = all(sum(e["walking_pass"] for e in s["episodes"]) >= 8 for s in scenarios)
+        return dict(scenarios=scenarios, passed=passed)
+
     initial_actor = None
     def snapshot(steps, make_policy, params):
         nonlocal initial_actor
@@ -285,12 +312,9 @@ def run(args):
             np.savez(out / "reload_probe.npz", expected_action=action, **sample.obs)
             label = "trained"
         save_json(out / f"{label}_evaluation.json", evaluate(env, policy, ppo["episode_length"]))
-        if label == "trained" and args.fixed_command_eval:
-            scenarios = [
-                dict(forward_command_mps=speed, **evaluate(env, policy, ppo["episode_length"], forward_command=speed))
-                for speed in FIXED_FORWARD_COMMANDS
-            ]
-            save_json(out / "fixed_command_evaluation.json", {"scenarios": scenarios})
+        if args.fixed_command_eval:
+            filename = "fixed_command_evaluation.json" if label == "trained" else "initial_fixed_command_evaluation.json"
+            save_json(out / filename, fixed_commands(policy))
 
     diagnostic_step = 0
 
@@ -325,12 +349,20 @@ def run(args):
     network_factory = partial(networks.make_ppo_networks, **network)
     train_options = dict(save_checkpoint_path=str(out / "checkpoints"), policy_params_fn=snapshot)
     loss_hook = nullcontext()
+    def diagnostic_snapshot(steps, make_policy, params):
+        steps = int(steps)
+        if steps == 0:
+            snapshot(steps, make_policy, params)
+        elif args.fixed_command_eval and steps < budget and (4 * steps) % budget == 0:
+            policy = make_policy(params, deterministic=True)
+            save_json(out / f"fixed_command_step_{steps}.json", fixed_commands(policy))
+
     if args.diagnose_ppo:
         # Add auxiliary metrics to the existing loss, scoped to this training call.
         loss_hook = patch.object(train.ppo_losses, "compute_ppo_loss",
                                  with_action_metrics(train.ppo_losses.compute_ppo_loss))
         train_options = dict(progress_fn=progress,
-                             policy_params_fn=lambda *params: snapshot(*params) if params[0] == 0 else None)
+                             policy_params_fn=diagnostic_snapshot)
     with loss_hook:
         make_policy, params, metrics = train.train(
             environment=env, seed=args.seed, **ppo, network_factory=network_factory,
