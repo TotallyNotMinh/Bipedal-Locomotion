@@ -1,0 +1,7 @@
+Failed to import warp: No module named 'warp'
+Failed to import mujoco_warp: No module named 'warp'
+Checkpoint: results/experiments/experiment_i_rolling_hills/checkpoints/checkpoint_best.pkl (iter 182) | cmd 0.375 m/s | 20 s episodes
+  rolling_hills            d=0.0 | falls 0/3 | dur  20.0s | dist  7.00 m | climb -0.03 m | |yaw| 41.8 deg | reasons ['horizon_reached', 'horizon_reached', 'horizon_reached']
+  rolling_hills            d=0.5 | falls 2/3 | dur  10.7s | dist  1.23 m | climb -0.10 m | |yaw| 71.3 deg | reasons ['excessive_tilt', 'excessive_tilt', 'horizon_reached']
+  rolling_hills            d=1.0 | falls 3/3 | dur   1.4s | dist  0.15 m | climb -0.15 m | |yaw| 45.8 deg | reasons ['excessive_tilt', 'fall_height', 'excessive_tilt']
+[✓] Video: results/demo/rolling_hills_terrain.mp4 (105 frames)

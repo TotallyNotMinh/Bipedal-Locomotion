@@ -1,0 +1,22 @@
+{
+  "id": "minhtom/unitree-g1-m4-experiment-j-all-terrains",
+  "title": "Unitree G1 M4 Experiment J All Terrains",
+  "code_file": "experiment_j_kaggle.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "keywords": [
+    "gpu",
+    "reinforcement-learning",
+    "robotics"
+  ],
+  "dataset_sources": [],
+  "kernel_sources": [
+    "minhtom/notebookd39f77875e"
+  ],
+  "competition_sources": [],
+  "model_sources": []
+}

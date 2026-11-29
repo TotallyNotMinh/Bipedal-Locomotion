@@ -1,0 +1,114 @@
+{
+  "status": "COMPLETED",
+  "stop_reason": "wall_clock_budget",
+  "total_iterations": 380,
+  "total_transitions": 12451840,
+  "total_wall_clock_s": 4514.45,
+  "mean_fps": 2758.2,
+  "best_score_fwd_dist_m": 2.2521,
+  "best_eval": {
+    "command_vx": 0.375,
+    "mean_steps": 500.0,
+    "mean_duration_s": 10.0,
+    "max_duration_s": 10.0,
+    "mean_fwd_dist_m": 2.2521,
+    "target_dist_m": 3.75,
+    "mean_fwd_vel_mps": 0.2898038625717163,
+    "fall_count": 0,
+    "fall_rate": 0.0,
+    "walking_success_rate": 0.875,
+    "achieved_5s_criterion": true,
+    "episodes": [
+      {
+        "episode": 1,
+        "steps": 500,
+        "duration_s": 10.0,
+        "fwd_dist_m": 2.3519,
+        "lateral_drift_m": 0.8058,
+        "mean_fwd_vel_mps": 0.2877,
+        "term_reason": "horizon_reached"
+      },
+      {
+        "episode": 2,
+        "steps": 500,
+        "duration_s": 10.0,
+        "fwd_dist_m": 2.1106,
+        "lateral_drift_m": 1.0397,
+        "mean_fwd_vel_mps": 0.2803,
+        "term_reason": "horizon_reached"
+      },
+      {
+        "episode": 3,
+        "steps": 500,
+        "duration_s": 10.0,
+        "fwd_dist_m": 2.3185,
+        "lateral_drift_m": 1.1614,
+        "mean_fwd_vel_mps": 0.2947,
+        "term_reason": "horizon_reached"
+      },
+      {
+        "episode": 4,
+        "steps": 500,
+        "duration_s": 10.0,
+        "fwd_dist_m": 2.3591,
+        "lateral_drift_m": 1.2347,
+        "mean_fwd_vel_mps": 0.3064,
+        "term_reason": "horizon_reached"
+      },
+      {
+        "episode": 5,
+        "steps": 500,
+        "duration_s": 10.0,
+        "fwd_dist_m": 2.4954,
+        "lateral_drift_m": 0.9094,
+        "mean_fwd_vel_mps": 0.2944,
+        "term_reason": "horizon_reached"
+      },
+      {
+        "episode": 6,
+        "steps": 500,
+        "duration_s": 10.0,
+        "fwd_dist_m": 1.6723,
+        "lateral_drift_m": 1.5543,
+        "mean_fwd_vel_mps": 0.2825,
+        "term_reason": "horizon_reached"
+      },
+      {
+        "episode": 7,
+        "steps": 500,
+        "duration_s": 10.0,
+        "fwd_dist_m": 2.0315,
+        "lateral_drift_m": 1.4612,
+        "mean_fwd_vel_mps": 0.2918,
+        "term_reason": "horizon_reached"
+      },
+      {
+        "episode": 8,
+        "steps": 500,
+        "duration_s": 10.0,
+        "fwd_dist_m": 2.6775,
+        "lateral_drift_m": 0.2777,
+        "mean_fwd_vel_mps": 0.2805,
+        "term_reason": "horizon_reached"
+      }
+    ]
+  },
+  "best_duration_s": 10.0,
+  "achieved_5s_criterion": true,
+  "final_checkpoint": "results/experiments/experiment_f_noref/checkpoints/checkpoint_final.pkl",
+  "best_checkpoint": "results/experiments/experiment_f_noref/checkpoints/checkpoint_best.pkl",
+  "device_info": {
+    "jax_version": "0.11.1",
+    "default_backend": "gpu",
+    "num_devices": 1,
+    "devices": [
+      {
+        "id": 0,
+        "platform": "gpu",
+        "device_kind": "Tesla T4"
+      }
+    ],
+    "is_gpu": true,
+    "timestamp": "2026-11-25 02:55:23"
+  }
+}

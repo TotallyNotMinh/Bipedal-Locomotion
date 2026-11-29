@@ -1,0 +1,42 @@
+# Experiment C 16,384-transition Configuration for Unitree G1 Locomotion
+# Seed: 42 | num_envs: 8 | rollout_length: 32 | init_std: 0.35 | max_grad_norm: 0.5 | nominal_pose_mode: "bent" | reward_mode: "f1"
+
+training:
+  exp_name: "experiment_c_16k"
+  output_dir: "results/experiments"
+  seed: 42
+  num_envs: 8
+  total_timesteps: 16384
+  rollout_length: 32
+  checkpoint_interval: 16
+  eval_interval: 16
+  eval_episodes: 5
+  eval_max_steps: 250
+
+model:
+  encoder_architecture: "mlp"
+  embedding_dim: 64
+  share_feature_extractor: true
+  init_std: 0.35
+
+ppo:
+  learning_rate: 3.0e-4
+  clip_epsilon: 0.2
+  value_coef: 0.5
+  entropy_coef: 0.01
+  update_epochs: 4
+  num_minibatches: 4
+  max_grad_norm: 0.5
+  normalize_advantages: true
+  target_kl: null
+  gamma: 0.99
+  gae_lambda: 0.95
+
+environment:
+  model_id: "M4"
+  history_length: 5
+  obs_dim: 58
+  action_dim: 23
+  nominal_pose_mode: "bent"
+  reward_mode: "f1"
+  terrain_config_path: "configs/terrain.yaml"

@@ -1,0 +1,743 @@
+{
+  "checkpoint": "/tmp/f_best.pkl",
+  "iteration": 320,
+  "cmd_vx": 0.375,
+  "seconds": 20.0,
+  "results": [
+    {
+      "category": "flat",
+      "difficulty": 0.0,
+      "episodes": 3,
+      "falls": 0,
+      "mean_duration_s": 20.0,
+      "mean_fwd_dist_m": 6.37,
+      "mean_height_gain_m": 0.0,
+      "mean_abs_yaw_deg": 74.1,
+      "terrain_height_range_m": 0.0,
+      "episodes_detail": [
+        {
+          "steps": 1000,
+          "duration_s": 20.0,
+          "fell": false,
+          "term_reason": "horizon_reached",
+          "fwd_dist_m": 6.125,
+          "lateral_drift_m": 4.968,
+          "mean_fwd_vel_mps": 0.306,
+          "height_gain_m": 0.0,
+          "final_yaw_deg": 74.8,
+          "wall_s": 10.6
+        },
+        {
+          "steps": 1000,
+          "duration_s": 20.0,
+          "fell": false,
+          "term_reason": "horizon_reached",
+          "fwd_dist_m": 6.358,
+          "lateral_drift_m": 4.84,
+          "mean_fwd_vel_mps": 0.318,
+          "height_gain_m": 0.0,
+          "final_yaw_deg": 72.8,
+          "wall_s": 9.5
+        },
+        {
+          "steps": 1000,
+          "duration_s": 20.0,
+          "fell": false,
+          "term_reason": "horizon_reached",
+          "fwd_dist_m": 6.641,
+          "lateral_drift_m": 4.517,
+          "mean_fwd_vel_mps": 0.332,
+          "height_gain_m": 0.0,
+          "final_yaw_deg": 74.6,
+          "wall_s": 15.2
+        }
+      ]
+    },
+    {
+      "category": "flat",
+      "difficulty": 0.5,
+      "episodes": 3,
+      "falls": 0,
+      "mean_duration_s": 20.0,
+      "mean_fwd_dist_m": 6.37,
+      "mean_height_gain_m": 0.0,
+      "mean_abs_yaw_deg": 74.1,
+      "terrain_height_range_m": 0.0,
+      "episodes_detail": [
+        {
+          "steps": 1000,
+          "duration_s": 20.0,
+          "fell": false,
+          "term_reason": "horizon_reached",
+          "fwd_dist_m": 6.125,
+          "lateral_drift_m": 4.968,
+          "mean_fwd_vel_mps": 0.306,
+          "height_gain_m": 0.0,
+          "final_yaw_deg": 74.8,
+          "wall_s": 14.4
+        },
+        {
+          "steps": 1000,
+          "duration_s": 20.0,
+          "fell": false,
+          "term_reason": "horizon_reached",
+          "fwd_dist_m": 6.358,
+          "lateral_drift_m": 4.84,
+          "mean_fwd_vel_mps": 0.318,
+          "height_gain_m": 0.0,
+          "final_yaw_deg": 72.8,
+          "wall_s": 19.5
+        },
+        {
+          "steps": 1000,
+          "duration_s": 20.0,
+          "fell": false,
+          "term_reason": "horizon_reached",
+          "fwd_dist_m": 6.641,
+          "lateral_drift_m": 4.517,
+          "mean_fwd_vel_mps": 0.332,
+          "height_gain_m": 0.0,
+          "final_yaw_deg": 74.6,
+          "wall_s": 9.7
+        }
+      ]
+    },
+    {
+      "category": "flat",
+      "difficulty": 1.0,
+      "episodes": 3,
+      "falls": 0,
+      "mean_duration_s": 20.0,
+      "mean_fwd_dist_m": 6.37,
+      "mean_height_gain_m": 0.0,
+      "mean_abs_yaw_deg": 74.1,
+      "terrain_height_range_m": 0.0,
+      "episodes_detail": [
+        {
+          "steps": 1000,
+          "duration_s": 20.0,
+          "fell": false,
+          "term_reason": "horizon_reached",
+          "fwd_dist_m": 6.125,
+          "lateral_drift_m": 4.968,
+          "mean_fwd_vel_mps": 0.306,
+          "height_gain_m": 0.0,
+          "final_yaw_deg": 74.8,
+          "wall_s": 8.8
+        },
+        {
+          "steps": 1000,
+          "duration_s": 20.0,
+          "fell": false,
+          "term_reason": "horizon_reached",
+          "fwd_dist_m": 6.358,
+          "lateral_drift_m": 4.84,
+          "mean_fwd_vel_mps": 0.318,
+          "height_gain_m": 0.0,
+          "final_yaw_deg": 72.8,
+          "wall_s": 9.0
+        },
+        {
+          "steps": 1000,
+          "duration_s": 20.0,
+          "fell": false,
+          "term_reason": "horizon_reached",
+          "fwd_dist_m": 6.641,
+          "lateral_drift_m": 4.517,
+          "mean_fwd_vel_mps": 0.332,
+          "height_gain_m": 0.0,
+          "final_yaw_deg": 74.6,
+          "wall_s": 8.9
+        }
+      ]
+    },
+    {
+      "category": "gentle_slopes",
+      "difficulty": 0.0,
+      "episodes": 3,
+      "falls": 1,
+      "mean_duration_s": 19.4,
+      "mean_fwd_dist_m": 2.88,
+      "mean_height_gain_m": 0.12,
+      "mean_abs_yaw_deg": 132.4,
+      "terrain_height_range_m": 0.758,
+      "episodes_detail": [
+        {
+          "steps": 1000,
+          "duration_s": 20.0,
+          "fell": false,
+          "term_reason": "horizon_reached",
+          "fwd_dist_m": 2.745,
+          "lateral_drift_m": 5.997,
+          "mean_fwd_vel_mps": 0.137,
+          "height_gain_m": 0.109,
+          "final_yaw_deg": 150.7,
+          "wall_s": 10.1
+        },
+        {
+          "steps": 1000,
+          "duration_s": 20.0,
+          "fell": false,
+          "term_reason": "horizon_reached",
+          "fwd_dist_m": 2.489,
+          "lateral_drift_m": 6.203,
+          "mean_fwd_vel_mps": 0.124,
+          "height_gain_m": 0.099,
+          "final_yaw_deg": 144.8,
+          "wall_s": 9.2
+        },
+        {
+          "steps": 910,
+          "duration_s": 18.2,
+          "fell": true,
+          "term_reason": "fall_height",
+          "fwd_dist_m": 3.414,
+          "lateral_drift_m": 5.875,
+          "mean_fwd_vel_mps": 0.188,
+          "height_gain_m": 0.138,
+          "final_yaw_deg": 101.6,
+          "wall_s": 8.0
+        }
+      ]
+    },
+    {
+      "category": "gentle_slopes",
+      "difficulty": 0.5,
+      "episodes": 3,
+      "falls": 3,
+      "mean_duration_s": 10.62,
+      "mean_fwd_dist_m": -1.28,
+      "mean_height_gain_m": -0.14,
+      "mean_abs_yaw_deg": 168.7,
+      "terrain_height_range_m": 2.086,
+      "episodes_detail": [
+        {
+          "steps": 509,
+          "duration_s": 10.18,
+          "fell": true,
+          "term_reason": "fall_height",
+          "fwd_dist_m": -0.769,
+          "lateral_drift_m": 2.09,
+          "mean_fwd_vel_mps": -0.076,
+          "height_gain_m": -0.088,
+          "final_yaw_deg": 163.1,
+          "wall_s": 4.5
+        },
+        {
+          "steps": 565,
+          "duration_s": 11.3,
+          "fell": true,
+          "term_reason": "fall_height",
+          "fwd_dist_m": -1.958,
+          "lateral_drift_m": 1.502,
+          "mean_fwd_vel_mps": -0.173,
+          "height_gain_m": -0.211,
+          "final_yaw_deg": -166.1,
+          "wall_s": 4.6
+        },
+        {
+          "steps": 519,
+          "duration_s": 10.38,
+          "fell": true,
+          "term_reason": "fall_height",
+          "fwd_dist_m": -1.101,
+          "lateral_drift_m": 2.247,
+          "mean_fwd_vel_mps": -0.106,
+          "height_gain_m": -0.123,
+          "final_yaw_deg": 176.9,
+          "wall_s": 4.3
+        }
+      ]
+    },
+    {
+      "category": "gentle_slopes",
+      "difficulty": 1.0,
+      "episodes": 3,
+      "falls": 3,
+      "mean_duration_s": 3.55,
+      "mean_fwd_dist_m": -0.51,
+      "mean_height_gain_m": -0.09,
+      "mean_abs_yaw_deg": 83.6,
+      "terrain_height_range_m": 3.413,
+      "episodes_detail": [
+        {
+          "steps": 171,
+          "duration_s": 3.42,
+          "fell": true,
+          "term_reason": "excessive_tilt",
+          "fwd_dist_m": -0.514,
+          "lateral_drift_m": 0.315,
+          "mean_fwd_vel_mps": -0.15,
+          "height_gain_m": -0.086,
+          "final_yaw_deg": 82.8,
+          "wall_s": 1.5
+        },
+        {
+          "steps": 187,
+          "duration_s": 3.74,
+          "fell": true,
+          "term_reason": "excessive_tilt",
+          "fwd_dist_m": -0.502,
+          "lateral_drift_m": 0.26,
+          "mean_fwd_vel_mps": -0.134,
+          "height_gain_m": -0.086,
+          "final_yaw_deg": 90.6,
+          "wall_s": 1.8
+        },
+        {
+          "steps": 174,
+          "duration_s": 3.48,
+          "fell": true,
+          "term_reason": "excessive_tilt",
+          "fwd_dist_m": -0.526,
+          "lateral_drift_m": 0.301,
+          "mean_fwd_vel_mps": -0.151,
+          "height_gain_m": -0.101,
+          "final_yaw_deg": 77.3,
+          "wall_s": 1.8
+        }
+      ]
+    },
+    {
+      "category": "rolling_hills",
+      "difficulty": 0.0,
+      "episodes": 3,
+      "falls": 0,
+      "mean_duration_s": 20.0,
+      "mean_fwd_dist_m": 4.83,
+      "mean_height_gain_m": -0.01,
+      "mean_abs_yaw_deg": 103.5,
+      "terrain_height_range_m": 0.122,
+      "episodes_detail": [
+        {
+          "steps": 1000,
+          "duration_s": 20.0,
+          "fell": false,
+          "term_reason": "horizon_reached",
+          "fwd_dist_m": 6.758,
+          "lateral_drift_m": 2.123,
+          "mean_fwd_vel_mps": 0.338,
+          "height_gain_m": -0.007,
+          "final_yaw_deg": 82.2,
+          "wall_s": 9.2
+        },
+        {
+          "steps": 1000,
+          "duration_s": 20.0,
+          "fell": false,
+          "term_reason": "horizon_reached",
+          "fwd_dist_m": 3.474,
+          "lateral_drift_m": 6.271,
+          "mean_fwd_vel_mps": 0.174,
+          "height_gain_m": -0.02,
+          "final_yaw_deg": 114.8,
+          "wall_s": 9.4
+        },
+        {
+          "steps": 1000,
+          "duration_s": 20.0,
+          "fell": false,
+          "term_reason": "horizon_reached",
+          "fwd_dist_m": 4.264,
+          "lateral_drift_m": 5.782,
+          "mean_fwd_vel_mps": 0.213,
+          "height_gain_m": -0.016,
+          "final_yaw_deg": 113.6,
+          "wall_s": 9.5
+        }
+      ]
+    },
+    {
+      "category": "rolling_hills",
+      "difficulty": 0.5,
+      "episodes": 3,
+      "falls": 2,
+      "mean_duration_s": 12.05,
+      "mean_fwd_dist_m": 0.62,
+      "mean_height_gain_m": -0.1,
+      "mean_abs_yaw_deg": 71.3,
+      "terrain_height_range_m": 0.387,
+      "episodes_detail": [
+        {
+          "steps": 454,
+          "duration_s": 9.08,
+          "fell": true,
+          "term_reason": "excessive_tilt",
+          "fwd_dist_m": 1.678,
+          "lateral_drift_m": -0.146,
+          "mean_fwd_vel_mps": 0.185,
+          "height_gain_m": -0.25,
+          "final_yaw_deg": 104.8,
+          "wall_s": 4.6
+        },
+        {
+          "steps": 1000,
+          "duration_s": 20.0,
+          "fell": false,
+          "term_reason": "horizon_reached",
+          "fwd_dist_m": -0.691,
+          "lateral_drift_m": 1.606,
+          "mean_fwd_vel_mps": -0.035,
+          "height_gain_m": -0.035,
+          "final_yaw_deg": -63.6,
+          "wall_s": 9.8
+        },
+        {
+          "steps": 353,
+          "duration_s": 7.06,
+          "fell": true,
+          "term_reason": "excessive_tilt",
+          "fwd_dist_m": 0.888,
+          "lateral_drift_m": -0.665,
+          "mean_fwd_vel_mps": 0.126,
+          "height_gain_m": -0.029,
+          "final_yaw_deg": -45.6,
+          "wall_s": 3.3
+        }
+      ]
+    },
+    {
+      "category": "rolling_hills",
+      "difficulty": 1.0,
+      "episodes": 3,
+      "falls": 3,
+      "mean_duration_s": 1.21,
+      "mean_fwd_dist_m": 0.06,
+      "mean_height_gain_m": -0.16,
+      "mean_abs_yaw_deg": 37.6,
+      "terrain_height_range_m": 0.659,
+      "episodes_detail": [
+        {
+          "steps": 71,
+          "duration_s": 1.42,
+          "fell": true,
+          "term_reason": "excessive_tilt",
+          "fwd_dist_m": 0.052,
+          "lateral_drift_m": 0.97,
+          "mean_fwd_vel_mps": 0.037,
+          "height_gain_m": -0.126,
+          "final_yaw_deg": 39.8,
+          "wall_s": 0.7
+        },
+        {
+          "steps": 55,
+          "duration_s": 1.1,
+          "fell": true,
+          "term_reason": "fall_height",
+          "fwd_dist_m": 0.173,
+          "lateral_drift_m": 0.991,
+          "mean_fwd_vel_mps": 0.157,
+          "height_gain_m": -0.026,
+          "final_yaw_deg": 33.5,
+          "wall_s": 0.5
+        },
+        {
+          "steps": 55,
+          "duration_s": 1.1,
+          "fell": true,
+          "term_reason": "excessive_tilt",
+          "fwd_dist_m": -0.042,
+          "lateral_drift_m": -0.817,
+          "mean_fwd_vel_mps": -0.039,
+          "height_gain_m": -0.339,
+          "final_yaw_deg": -39.4,
+          "wall_s": 0.5
+        }
+      ]
+    },
+    {
+      "category": "rough_terrain",
+      "difficulty": 0.0,
+      "episodes": 3,
+      "falls": 2,
+      "mean_duration_s": 9.53,
+      "mean_fwd_dist_m": 1.76,
+      "mean_height_gain_m": -0.01,
+      "mean_abs_yaw_deg": 67.1,
+      "terrain_height_range_m": 0.04,
+      "episodes_detail": [
+        {
+          "steps": 347,
+          "duration_s": 6.94,
+          "fell": true,
+          "term_reason": "fall_height",
+          "fwd_dist_m": 1.366,
+          "lateral_drift_m": 1.103,
+          "mean_fwd_vel_mps": 0.197,
+          "height_gain_m": -0.01,
+          "final_yaw_deg": 86.0,
+          "wall_s": 3.5
+        },
+        {
+          "steps": 1000,
+          "duration_s": 20.0,
+          "fell": false,
+          "term_reason": "horizon_reached",
+          "fwd_dist_m": 4.518,
+          "lateral_drift_m": -0.253,
+          "mean_fwd_vel_mps": 0.226,
+          "height_gain_m": -0.02,
+          "final_yaw_deg": 97.8,
+          "wall_s": 9.5
+        },
+        {
+          "steps": 82,
+          "duration_s": 1.64,
+          "fell": true,
+          "term_reason": "fall_height",
+          "fwd_dist_m": -0.601,
+          "lateral_drift_m": -0.078,
+          "mean_fwd_vel_mps": -0.366,
+          "height_gain_m": 0.005,
+          "final_yaw_deg": -17.4,
+          "wall_s": 0.8
+        }
+      ]
+    },
+    {
+      "category": "rough_terrain",
+      "difficulty": 0.5,
+      "episodes": 3,
+      "falls": 3,
+      "mean_duration_s": 1.31,
+      "mean_fwd_dist_m": -0.58,
+      "mean_height_gain_m": -0.0,
+      "mean_abs_yaw_deg": 31.5,
+      "terrain_height_range_m": 0.12,
+      "episodes_detail": [
+        {
+          "steps": 78,
+          "duration_s": 1.56,
+          "fell": true,
+          "term_reason": "fall_height",
+          "fwd_dist_m": -0.515,
+          "lateral_drift_m": -0.429,
+          "mean_fwd_vel_mps": -0.33,
+          "height_gain_m": 0.055,
+          "final_yaw_deg": 33.9,
+          "wall_s": 0.9
+        },
+        {
+          "steps": 65,
+          "duration_s": 1.3,
+          "fell": true,
+          "term_reason": "fall_height",
+          "fwd_dist_m": -0.722,
+          "lateral_drift_m": -0.134,
+          "mean_fwd_vel_mps": -0.556,
+          "height_gain_m": -0.07,
+          "final_yaw_deg": -39.0,
+          "wall_s": 0.7
+        },
+        {
+          "steps": 53,
+          "duration_s": 1.06,
+          "fell": true,
+          "term_reason": "fall_height",
+          "fwd_dist_m": -0.512,
+          "lateral_drift_m": -0.187,
+          "mean_fwd_vel_mps": -0.483,
+          "height_gain_m": 0.005,
+          "final_yaw_deg": 21.6,
+          "wall_s": 0.6
+        }
+      ]
+    },
+    {
+      "category": "rough_terrain",
+      "difficulty": 1.0,
+      "episodes": 3,
+      "falls": 3,
+      "mean_duration_s": 1.42,
+      "mean_fwd_dist_m": -0.01,
+      "mean_height_gain_m": -0.09,
+      "mean_abs_yaw_deg": 65.0,
+      "terrain_height_range_m": 0.2,
+      "episodes_detail": [
+        {
+          "steps": 53,
+          "duration_s": 1.06,
+          "fell": true,
+          "term_reason": "fall_height",
+          "fwd_dist_m": -0.076,
+          "lateral_drift_m": -0.677,
+          "mean_fwd_vel_mps": -0.072,
+          "height_gain_m": 0.05,
+          "final_yaw_deg": -101.4,
+          "wall_s": 0.5
+        },
+        {
+          "steps": 103,
+          "duration_s": 2.06,
+          "fell": true,
+          "term_reason": "excessive_tilt",
+          "fwd_dist_m": 0.583,
+          "lateral_drift_m": -0.312,
+          "mean_fwd_vel_mps": 0.283,
+          "height_gain_m": -0.175,
+          "final_yaw_deg": 40.9,
+          "wall_s": 1.0
+        },
+        {
+          "steps": 57,
+          "duration_s": 1.14,
+          "fell": true,
+          "term_reason": "fall_height",
+          "fwd_dist_m": -0.547,
+          "lateral_drift_m": -0.485,
+          "mean_fwd_vel_mps": -0.479,
+          "height_gain_m": -0.15,
+          "final_yaw_deg": 52.6,
+          "wall_s": 0.6
+        }
+      ]
+    },
+    {
+      "category": "steep_slopes_obstacles",
+      "difficulty": 0.0,
+      "episodes": 3,
+      "falls": 3,
+      "mean_duration_s": 11.11,
+      "mean_fwd_dist_m": -2.51,
+      "mean_height_gain_m": -0.33,
+      "mean_abs_yaw_deg": 166.7,
+      "terrain_height_range_m": 2.649,
+      "episodes_detail": [
+        {
+          "steps": 736,
+          "duration_s": 14.72,
+          "fell": true,
+          "term_reason": "fall_height",
+          "fwd_dist_m": -3.525,
+          "lateral_drift_m": -0.338,
+          "mean_fwd_vel_mps": -0.239,
+          "height_gain_m": -0.415,
+          "final_yaw_deg": 175.7,
+          "wall_s": 7.0
+        },
+        {
+          "steps": 466,
+          "duration_s": 9.32,
+          "fell": true,
+          "term_reason": "fall_height",
+          "fwd_dist_m": -2.527,
+          "lateral_drift_m": 0.528,
+          "mean_fwd_vel_mps": -0.271,
+          "height_gain_m": -0.348,
+          "final_yaw_deg": 163.7,
+          "wall_s": 4.9
+        },
+        {
+          "steps": 464,
+          "duration_s": 9.28,
+          "fell": true,
+          "term_reason": "excessive_tilt",
+          "fwd_dist_m": -1.486,
+          "lateral_drift_m": 1.015,
+          "mean_fwd_vel_mps": -0.16,
+          "height_gain_m": -0.223,
+          "final_yaw_deg": -160.8,
+          "wall_s": 4.3
+        }
+      ]
+    },
+    {
+      "category": "steep_slopes_obstacles",
+      "difficulty": 0.5,
+      "episodes": 3,
+      "falls": 3,
+      "mean_duration_s": 1.89,
+      "mean_fwd_dist_m": -0.82,
+      "mean_height_gain_m": -0.29,
+      "mean_abs_yaw_deg": 14.3,
+      "terrain_height_range_m": 5.245,
+      "episodes_detail": [
+        {
+          "steps": 95,
+          "duration_s": 1.9,
+          "fell": true,
+          "term_reason": "excessive_tilt",
+          "fwd_dist_m": -0.831,
+          "lateral_drift_m": -0.049,
+          "mean_fwd_vel_mps": -0.437,
+          "height_gain_m": -0.288,
+          "final_yaw_deg": 9.9,
+          "wall_s": 0.9
+        },
+        {
+          "steps": 94,
+          "duration_s": 1.88,
+          "fell": true,
+          "term_reason": "excessive_tilt",
+          "fwd_dist_m": -0.814,
+          "lateral_drift_m": -0.056,
+          "mean_fwd_vel_mps": -0.433,
+          "height_gain_m": -0.288,
+          "final_yaw_deg": 19.2,
+          "wall_s": 1.0
+        },
+        {
+          "steps": 94,
+          "duration_s": 1.88,
+          "fell": true,
+          "term_reason": "excessive_tilt",
+          "fwd_dist_m": -0.821,
+          "lateral_drift_m": -0.046,
+          "mean_fwd_vel_mps": -0.437,
+          "height_gain_m": -0.288,
+          "final_yaw_deg": 13.8,
+          "wall_s": 0.9
+        }
+      ]
+    },
+    {
+      "category": "steep_slopes_obstacles",
+      "difficulty": 1.0,
+      "episodes": 3,
+      "falls": 3,
+      "mean_duration_s": 1.19,
+      "mean_fwd_dist_m": -0.66,
+      "mean_height_gain_m": -0.37,
+      "mean_abs_yaw_deg": 71.8,
+      "terrain_height_range_m": 7.842,
+      "episodes_detail": [
+        {
+          "steps": 60,
+          "duration_s": 1.2,
+          "fell": true,
+          "term_reason": "excessive_tilt",
+          "fwd_dist_m": -0.669,
+          "lateral_drift_m": -0.03,
+          "mean_fwd_vel_mps": -0.558,
+          "height_gain_m": -0.374,
+          "final_yaw_deg": -72.1,
+          "wall_s": 0.5
+        },
+        {
+          "steps": 60,
+          "duration_s": 1.2,
+          "fell": true,
+          "term_reason": "excessive_tilt",
+          "fwd_dist_m": -0.675,
+          "lateral_drift_m": -0.016,
+          "mean_fwd_vel_mps": -0.562,
+          "height_gain_m": -0.374,
+          "final_yaw_deg": -70.7,
+          "wall_s": 0.6
+        },
+        {
+          "steps": 58,
+          "duration_s": 1.16,
+          "fell": true,
+          "term_reason": "excessive_tilt",
+          "fwd_dist_m": -0.622,
+          "lateral_drift_m": -0.045,
+          "mean_fwd_vel_mps": -0.537,
+          "height_gain_m": -0.374,
+          "final_yaw_deg": -72.7,
+          "wall_s": 0.6
+        }
+      ]
+    }
+  ]
+}

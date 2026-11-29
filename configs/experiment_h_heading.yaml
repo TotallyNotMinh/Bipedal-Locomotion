@@ -1,0 +1,129 @@
+# Experiment H: Experiment G + heading command (walk straight), fine-tuned from Experiment G seed 1
+#
+# Experiment G walked well but turned 60-90 deg: the policy cannot observe its yaw. H writes a heading
+# controller output wz_cmd = clip(1.0 * wrap(0 - yaw), +-0.5 rad/s) into the observed yaw-rate command
+# (command[2]) every step, so the existing angular-velocity tracking reward steers the robot back.
+#
+# ----- Experiment G header (kept for reference) -----
+# Experiment G: Experiment F + upper-body and gait-style rewards (flat terrain, Kaggle T4)
+#
+# New in G (see "Experiment G" section of src/envs/m4_mjx_env.py / docs/phase4_experiment_f_fixes.md):
+#   Upper body : arm swing in the reference (anti-phase with the legs), waist/arm pose tracking,
+#                pelvis + torso uprightness.
+#   Gait       : heading hold (walk straight), contact schedule matching the gait clock,
+#                phase-based swing-foot height trajectory, flat stance feet, lateral foot spacing,
+#                hip-roll/hip-yaw/ankle-roll posture, less vertical bobbing, smoother joints/torques.
+#
+# ----- Experiment F header (kept for reference) -----
+# Experiment F: Bug-fixed M4 PPO + forward kinematic reference (flat terrain, Kaggle T4)
+#
+# What changed vs experiment_e_10m.yaml (see docs/phase4_experiment_f_fixes.md):
+#   * PPO now samples actions with the SAME std it uses for log-probs (was exp(std) >= 1.0).
+#   * Kinematic reference fixed: swing leg moves FORWARD and the right leg swings in
+#     phi in [0, 0.5) exactly as the reward / anti-idle check expect.
+#   * Reward uses real foot-point velocities (finite difference) instead of data.cvel,
+#     and the pelvis angular velocity is no longer rotated twice.
+#   * Observations scaled to O(1); separate actor/critic encoders; no value clipping;
+#     reward scaling; 20 s episode time limit; KL-adaptive learning rate.
+#   * Anti-idle termination disabled (the phase reward + reference already penalise idling;
+#     the hard cut-off made every imperfect step a terminal failure).
+#
+# Training stops at whichever comes first: total_timesteps or --max-minutes / max_wall_clock_minutes.
+
+training:
+  exp_name: "experiment_h_heading"
+  output_dir: "results/experiments"
+  seed: 42
+  num_envs: 1024                # 1024 parallel envs x 32 steps = 32,768 transitions / iteration
+  rollout_length: 32
+  total_timesteps: 60000000     # upper bound; the wall-clock budget normally stops earlier
+  max_wall_clock_minutes: 0     # set from the notebook with --max-minutes
+  max_episode_steps: 1000       # 20 s time limit (truncation, value-bootstrapped)
+  checkpoint_interval: 20
+  eval_interval: 20
+  eval_episodes: 8
+  eval_max_steps: 500           # 10 s @ 50 Hz
+
+model:
+  model_id: "M4"
+  encoder_architecture: "mlp"
+  embedding_dim: 64
+  share_feature_extractor: false   # separate actor / critic history encoders
+  init_std: 0.5                    # 0.5 * action_scale 0.25 = 0.125 rad exploration noise
+  obs_dim: 60                      # 58 proprio + [sin, cos] gait clock
+  action_dim: 23
+  history_length: 5
+
+ppo:
+  learning_rate: 1.5e-4           # gentler start for fine-tuning (KL-adaptive afterwards)
+  desired_kl: 0.01                 # KL-adaptive learning rate
+  min_learning_rate: 1.0e-5
+  max_learning_rate: 1.0e-3
+  clip_epsilon: 0.2
+  value_coef: 1.0
+  entropy_coef: 0.005
+  update_epochs: 5
+  num_minibatches: 4
+  max_grad_norm: 1.0
+  gamma: 0.99
+  gae_lambda: 0.95
+  reward_scale: 0.02               # ~= control dt; keeps returns O(1-10) for the critic
+  clip_value_loss: false
+
+environment:
+  action_scale: 0.25
+  command_vx_min: 0.30
+  command_vx_max: 0.45
+  obs_dim: 60
+  obs_scaling: true
+  reset_noise_scale: 0.03
+  # Periodic gait clock (1.25 Hz -> T = 0.8 s)
+  use_gait_clock: true
+  gait_frequency: 1.25
+  # Residual control on top of a FORWARD walking reference
+  use_kinematic_reference: true
+  kinematic_hip_amplitude: 0.15    # ~0.45 m/s nominal stride speed
+  kinematic_knee_amplitude: 0.50   # ~6-7 cm swing-foot clearance
+  enable_anti_idle_termination: false
+  # Reward
+  use_experiment_e_reward: true
+  target_swing_clearance: 0.06
+  ground_foot_height: 0.036
+  swing_clearance_weight: 0.15     # halved: swing_height tracking below now shapes the foot path
+  swing_fwd_weight: 0.25
+  stance_slip_weight: 0.10
+  double_support_penalty: 0.10
+  flight_penalty: 0.10
+  action_rate_weight: 0.002
+  torso_roll_weight: 0.05
+  torso_pitch_weight: 0.05
+  torso_pitch_angle_weight: 0.15
+  pitch_lean_target: 0.05          # slight forward lean
+  torso_lat_weight: 0.10
+  pelvis_height_weight: 0.20
+  alive_bonus: 0.50
+  # ---------------- Experiment G: upper body ----------------
+  kinematic_arm_amplitude: 0.25    # ~14 deg shoulder-pitch swing, opposite to the same-side leg
+  upper_body_pose_weight: 0.30     # exp(-sum w_i (q_i - q_ref_i)^2 / 0.25), waist weighted x2
+  upper_body_pose_sigma: 0.25
+  orientation_weight: 1.0          # -(|g_xy| pelvis^2 + |g_xy| torso^2)
+  # ---------------- Experiment G: gait style ----------------
+  heading_weight: 0.20             # exp(-yaw^2 / 0.05): walk straight (was drifting up to 1.2 m / 10 s)
+  heading_sigma: 0.05
+  vertical_vel_weight: 0.5         # -vz^2 (bobbing)
+  contact_schedule_weight: 0.30    # stance foot down, swing foot up in mid-swing
+  swing_height_weight: 0.30        # exp tracking of z_des = ground + 0.08 sin(pi * s)
+  swing_height_target: 0.08
+  swing_height_sigma: 0.02
+  foot_flat_weight: 1.0            # -tilt^2 of feet on the ground (no toe / heel walking)
+  feet_distance_weight: 2.0        # -violation of lateral spacing in [0.18, 0.32] m (no leg crossing)
+  feet_min_distance: 0.18
+  feet_max_distance: 0.32
+  leg_pose_weight: 0.5             # -(hip roll, hip yaw, ankle roll error)^2 (no splayed / twisted legs)
+  joint_vel_weight: 1.0e-4         # -sum qdot^2
+  torque_weight: 1.0e-6            # -sum tau^2
+  # ---------------- Experiment H: heading command ----------------
+  heading_command: true            # yaw-rate command slot = clip(kp * wrap(target - yaw))
+  heading_target: 0.0
+  heading_kp: 1.0
+  heading_max_wz: 0.5

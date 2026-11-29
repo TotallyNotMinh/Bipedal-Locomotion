@@ -1,0 +1,257 @@
+Failed to import warp: No module named 'warp'
+Failed to import mujoco_warp: No module named 'warp'
+
+================================================================
+ Experiment: experiment_i_gentle_slopes
+ Output Dir: results/experiments/experiment_i_gentle_slopes
+ Mode: FULL TRAINING
+================================================================
+==================================================================
+[+] JAX Devices Detected (1):
+    - ID 0: Tesla T4 (platform: gpu)
+[+] Backend: gpu
+[+] Device info saved to: results/experiments/experiment_i_gentle_slopes/device_info.json
+==================================================================
+[✓] Initialized M4G1MJXEnv (obs_dim=60, gait_clock=True, exp_e_reward=True, kin_ref=True, obs_scaling=True, anti_idle=False).
+[✓] PPO: envs=1024 horizon=32 lr=0.00015 desired_kl=0.01 reward_scale=0.02 clip_value=False shared_encoder=False init_std=0.5 max_ep_steps=1000
+[+] Checking reference checkpoint from /kaggle/working/m4/warm_start/experiment_g_style_s1_best.pkl...
+[✓] Warm-start successful: weights initialized from /kaggle/working/m4/warm_start/experiment_g_style_s1_best.pkl.
+[✓] Terrain 'gentle_slopes': 10 levels (d = 0.00, 0.11, 0.22, 0.33, 0.44, 0.56, 0.67, 0.78, 0.89, 1.00), grid (175, 750), initial levels 0..2
+[✓] Vectorized simulation initialized for 1024 environments.
+
+[+] Total Budget: 60,000,000 transitions (1831 iterations of 32,768)
+[+] Wall-clock budget: 50.0 min (training stops gracefully)
+Iter 0001/1831 | Steps    32,768 | R/step +1.463 | EpLen    0.0 | vx +0.078 | style +0.585 | lvl 0.99 (0% max) | KL 0.0278 clip 0.353 | std 0.427 lr 1.0e-04 | Vloss 0.011 | sym 1.540 | FPS     210 |   2.6 min
+Iter 0002/1831 | Steps    65,536 | R/step +1.564 | EpLen    0.0 | vx +0.156 | style +0.560 | lvl 0.99 (0% max) | KL 0.0138 clip 0.201 | std 0.426 lr 1.0e-04 | Vloss 0.013 | sym 1.331 | FPS    2684 |   2.8 min
+Iter 0003/1831 | Steps    98,304 | R/step +1.608 | EpLen   83.0 | vx +0.229 | style +0.521 | lvl 0.98 (0% max) | KL 0.0140 clip 0.203 | std 0.426 lr 1.0e-04 | Vloss 0.010 | sym 1.195 | FPS    2682 |   3.0 min
+Iter 0004/1831 | Steps   131,072 | R/step +1.593 | EpLen  112.5 | vx +0.295 | style +0.522 | lvl 0.97 (0% max) | KL 0.0153 clip 0.218 | std 0.426 lr 1.0e-04 | Vloss 0.014 | sym 1.075 | FPS    2670 |   3.2 min
+Iter 0005/1831 | Steps   163,840 | R/step +1.626 | EpLen  146.5 | vx +0.343 | style +0.510 | lvl 0.96 (0% max) | KL 0.0158 clip 0.225 | std 0.426 lr 1.0e-04 | Vloss 0.017 | sym 0.925 | FPS    2651 |   3.4 min
+Iter 0006/1831 | Steps   196,608 | R/step +1.573 | EpLen  171.4 | vx +0.368 | style +0.494 | lvl 0.94 (0% max) | KL 0.0154 clip 0.221 | std 0.426 lr 1.0e-04 | Vloss 0.041 | sym 0.798 | FPS    2634 |   3.6 min
+Iter 0007/1831 | Steps   229,376 | R/step +1.515 | EpLen  210.5 | vx +0.395 | style +0.467 | lvl 0.91 (0% max) | KL 0.0138 clip 0.197 | std 0.426 lr 1.0e-04 | Vloss 0.057 | sym 0.688 | FPS    2606 |   3.8 min
+Iter 0008/1831 | Steps   262,144 | R/step +1.521 | EpLen  242.2 | vx +0.398 | style +0.449 | lvl 0.85 (0% max) | KL 0.0115 clip 0.167 | std 0.427 lr 1.0e-04 | Vloss 0.080 | sym 0.591 | FPS    2589 |   4.0 min
+Iter 0009/1831 | Steps   294,912 | R/step +1.466 | EpLen  270.3 | vx +0.388 | style +0.446 | lvl 0.76 (0% max) | KL 0.0118 clip 0.170 | std 0.427 lr 1.0e-04 | Vloss 0.070 | sym 0.535 | FPS    2578 |   4.3 min
+Iter 0010/1831 | Steps   327,680 | R/step +1.518 | EpLen  304.5 | vx +0.369 | style +0.461 | lvl 0.68 (0% max) | KL 0.0109 clip 0.161 | std 0.427 lr 1.0e-04 | Vloss 0.061 | sym 0.453 | FPS    2579 |   4.5 min
+Iter 0011/1831 | Steps   360,448 | R/step +1.523 | EpLen  330.5 | vx +0.362 | style +0.470 | lvl 0.62 (0% max) | KL 0.0107 clip 0.155 | std 0.427 lr 1.0e-04 | Vloss 0.045 | sym 0.401 | FPS    2595 |   4.7 min
+Iter 0012/1831 | Steps   393,216 | R/step +1.541 | EpLen  360.4 | vx +0.352 | style +0.484 | lvl 0.58 (0% max) | KL 0.0110 clip 0.160 | std 0.427 lr 1.0e-04 | Vloss 0.048 | sym 0.358 | FPS    2604 |   4.9 min
+Iter 0013/1831 | Steps   425,984 | R/step +1.556 | EpLen  379.4 | vx +0.341 | style +0.478 | lvl 0.54 (0% max) | KL 0.0111 clip 0.161 | std 0.427 lr 1.0e-04 | Vloss 0.041 | sym 0.317 | FPS    2599 |   5.1 min
+Iter 0014/1831 | Steps   458,752 | R/step +1.577 | EpLen  379.8 | vx +0.336 | style +0.503 | lvl 0.50 (0% max) | KL 0.0110 clip 0.162 | std 0.427 lr 1.0e-04 | Vloss 0.043 | sym 0.284 | FPS    2595 |   5.3 min
+Iter 0015/1831 | Steps   491,520 | R/step +1.569 | EpLen  400.9 | vx +0.340 | style +0.489 | lvl 0.47 (0% max) | KL 0.0101 clip 0.145 | std 0.427 lr 1.0e-04 | Vloss 0.038 | sym 0.257 | FPS    2589 |   5.5 min
+Iter 0016/1831 | Steps   524,288 | R/step +1.558 | EpLen  444.6 | vx +0.333 | style +0.489 | lvl 0.44 (0% max) | KL 0.0104 clip 0.150 | std 0.427 lr 1.0e-04 | Vloss 0.041 | sym 0.230 | FPS    2590 |   5.7 min
+Iter 0017/1831 | Steps   557,056 | R/step +1.552 | EpLen  411.6 | vx +0.330 | style +0.491 | lvl 0.41 (0% max) | KL 0.0099 clip 0.144 | std 0.427 lr 1.0e-04 | Vloss 0.042 | sym 0.213 | FPS    2587 |   5.9 min
+Iter 0018/1831 | Steps   589,824 | R/step +1.531 | EpLen  420.5 | vx +0.314 | style +0.474 | lvl 0.37 (0% max) | KL 0.0102 clip 0.147 | std 0.427 lr 1.0e-04 | Vloss 0.042 | sym 0.195 | FPS    2594 |   6.2 min
+Iter 0019/1831 | Steps   622,592 | R/step +1.524 | EpLen  427.0 | vx +0.294 | style +0.480 | lvl 0.33 (0% max) | KL 0.0096 clip 0.139 | std 0.427 lr 1.0e-04 | Vloss 0.046 | sym 0.183 | FPS    2598 |   6.4 min
+            levels: L2 d=0.22: -0.09 m, falls 0 | L5 d=0.56: -0.41 m, falls 2 | L9 d=1.00: -0.85 m, falls 8
+[Eval Iter 0020] cmd 0.38 m/s | Dur: 7.23s (max 2.86s) | Dist: -0.45/3.75 m | Vel: -0.053 m/s | Falls: 10/8 | Drift: 0.51 m, yaw 70.9 deg | Walk success: 0%
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_best.pkl
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_0020.pkl
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_latest.pkl
+Iter 0020/1831 | Steps   655,360 | R/step +1.541 | EpLen  453.5 | vx +0.278 | style +0.492 | lvl 0.29 (0% max) | KL 0.0100 clip 0.144 | std 0.427 lr 1.0e-04 | Vloss 0.030 | sym 0.166 | FPS    2598 |   6.6 min
+Iter 0021/1831 | Steps   688,128 | R/step +1.548 | EpLen  492.9 | vx +0.268 | style +0.496 | lvl 0.27 (0% max) | KL 0.0091 clip 0.129 | std 0.427 lr 1.0e-04 | Vloss 0.041 | sym 0.153 | FPS    2645 |   8.8 min
+Iter 0022/1831 | Steps   720,896 | R/step +1.549 | EpLen  495.2 | vx +0.256 | style +0.499 | lvl 0.25 (0% max) | KL 0.0094 clip 0.137 | std 0.427 lr 1.0e-04 | Vloss 0.031 | sym 0.144 | FPS    2621 |   9.0 min
+Iter 0023/1831 | Steps   753,664 | R/step +1.568 | EpLen  444.6 | vx +0.259 | style +0.507 | lvl 0.23 (0% max) | KL 0.0092 clip 0.133 | std 0.427 lr 1.0e-04 | Vloss 0.026 | sym 0.131 | FPS    2592 |   9.2 min
+Iter 0024/1831 | Steps   786,432 | R/step +1.561 | EpLen  517.1 | vx +0.255 | style +0.505 | lvl 0.21 (0% max) | KL 0.0085 clip 0.119 | std 0.427 lr 1.0e-04 | Vloss 0.031 | sym 0.123 | FPS    2580 |   9.4 min
+Iter 0025/1831 | Steps   819,200 | R/step +1.537 | EpLen  513.7 | vx +0.245 | style +0.495 | lvl 0.19 (0% max) | KL 0.0085 clip 0.120 | std 0.427 lr 1.0e-04 | Vloss 0.036 | sym 0.116 | FPS    2584 |   9.6 min
+Iter 0026/1831 | Steps   851,968 | R/step +1.542 | EpLen  499.7 | vx +0.240 | style +0.496 | lvl 0.17 (0% max) | KL 0.0086 clip 0.121 | std 0.427 lr 1.0e-04 | Vloss 0.034 | sym 0.108 | FPS    2596 |   9.8 min
+Iter 0027/1831 | Steps   884,736 | R/step +1.545 | EpLen  479.3 | vx +0.237 | style +0.497 | lvl 0.16 (0% max) | KL 0.0090 clip 0.129 | std 0.427 lr 1.0e-04 | Vloss 0.030 | sym 0.101 | FPS    2606 |  10.1 min
+Iter 0028/1831 | Steps   917,504 | R/step +1.539 | EpLen  477.0 | vx +0.226 | style +0.498 | lvl 0.14 (0% max) | KL 0.0094 clip 0.136 | std 0.427 lr 1.0e-04 | Vloss 0.032 | sym 0.094 | FPS    2597 |  10.3 min
+Iter 0029/1831 | Steps   950,272 | R/step +1.518 | EpLen  528.3 | vx +0.215 | style +0.492 | lvl 0.13 (0% max) | KL 0.0081 clip 0.115 | std 0.427 lr 1.0e-04 | Vloss 0.035 | sym 0.089 | FPS    2600 |  10.5 min
+Iter 0030/1831 | Steps   983,040 | R/step +1.512 | EpLen  510.8 | vx +0.214 | style +0.485 | lvl 0.12 (0% max) | KL 0.0078 clip 0.109 | std 0.427 lr 1.0e-04 | Vloss 0.034 | sym 0.086 | FPS    2583 |  10.7 min
+Iter 0031/1831 | Steps 1,015,808 | R/step +1.519 | EpLen  558.8 | vx +0.215 | style +0.491 | lvl 0.11 (0% max) | KL 0.0074 clip 0.100 | std 0.427 lr 1.0e-04 | Vloss 0.042 | sym 0.082 | FPS    2589 |  10.9 min
+Iter 0032/1831 | Steps 1,048,576 | R/step +1.512 | EpLen  815.9 | vx +0.208 | style +0.494 | lvl 0.10 (0% max) | KL 0.0085 clip 0.122 | std 0.428 lr 1.0e-04 | Vloss 0.028 | sym 0.079 | FPS    2592 |  11.1 min
+Iter 0033/1831 | Steps 1,081,344 | R/step +1.514 | EpLen  485.8 | vx +0.197 | style +0.497 | lvl 0.09 (0% max) | KL 0.0081 clip 0.115 | std 0.428 lr 1.0e-04 | Vloss 0.035 | sym 0.074 | FPS    2593 |  11.3 min
+Iter 0034/1831 | Steps 1,114,112 | R/step +1.523 | EpLen  550.4 | vx +0.197 | style +0.499 | lvl 0.08 (0% max) | KL 0.0076 clip 0.104 | std 0.428 lr 1.0e-04 | Vloss 0.030 | sym 0.070 | FPS    2599 |  11.5 min
+Iter 0035/1831 | Steps 1,146,880 | R/step +1.510 | EpLen  587.4 | vx +0.205 | style +0.489 | lvl 0.08 (0% max) | KL 0.0080 clip 0.111 | std 0.428 lr 1.0e-04 | Vloss 0.038 | sym 0.067 | FPS    2599 |  11.7 min
+Iter 0036/1831 | Steps 1,179,648 | R/step +1.505 | EpLen  524.2 | vx +0.199 | style +0.487 | lvl 0.07 (0% max) | KL 0.0080 clip 0.112 | std 0.428 lr 1.0e-04 | Vloss 0.026 | sym 0.065 | FPS    2596 |  11.9 min
+Iter 0037/1831 | Steps 1,212,416 | R/step +1.524 | EpLen  573.2 | vx +0.202 | style +0.500 | lvl 0.06 (0% max) | KL 0.0076 clip 0.104 | std 0.428 lr 1.0e-04 | Vloss 0.022 | sym 0.062 | FPS    2596 |  12.2 min
+Iter 0038/1831 | Steps 1,245,184 | R/step +1.537 | EpLen  656.0 | vx +0.209 | style +0.503 | lvl 0.06 (0% max) | KL 0.0073 clip 0.099 | std 0.428 lr 1.0e-04 | Vloss 0.032 | sym 0.059 | FPS    2582 |  12.4 min
+Iter 0039/1831 | Steps 1,277,952 | R/step +1.507 | EpLen  586.2 | vx +0.202 | style +0.488 | lvl 0.06 (0% max) | KL 0.0084 clip 0.118 | std 0.428 lr 1.0e-04 | Vloss 0.036 | sym 0.057 | FPS    2592 |  12.6 min
+            levels: L2 d=0.22: -1.50 m, falls 7 | L5 d=0.56: -0.76 m, falls 3 | L9 d=1.00: -0.83 m, falls 8
+[Eval Iter 0040] cmd 0.38 m/s | Dur: 6.93s (max 5.04s) | Dist: -1.03/3.75 m | Vel: -0.022 m/s | Falls: 18/8 | Drift: 0.55 m, yaw 86.1 deg | Walk success: 0%
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_0040.pkl
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_latest.pkl
+Iter 0040/1831 | Steps 1,310,720 | R/step +1.486 | EpLen  657.0 | vx +0.196 | style +0.479 | lvl 0.06 (0% max) | KL 0.0078 clip 0.108 | std 0.428 lr 1.0e-04 | Vloss 0.035 | sym 0.056 | FPS    2585 |  12.8 min
+Iter 0041/1831 | Steps 1,343,488 | R/step +1.501 | EpLen  681.8 | vx +0.191 | style +0.494 | lvl 0.05 (0% max) | KL 0.0076 clip 0.103 | std 0.428 lr 1.0e-04 | Vloss 0.027 | sym 0.053 | FPS    2553 |  13.9 min
+Iter 0042/1831 | Steps 1,376,256 | R/step +1.522 | EpLen  722.5 | vx +0.199 | style +0.499 | lvl 0.05 (0% max) | KL 0.0080 clip 0.114 | std 0.428 lr 1.0e-04 | Vloss 0.039 | sym 0.051 | FPS    2562 |  14.1 min
+Iter 0043/1831 | Steps 1,409,024 | R/step +1.506 | EpLen  631.6 | vx +0.200 | style +0.488 | lvl 0.05 (0% max) | KL 0.0075 clip 0.103 | std 0.428 lr 1.0e-04 | Vloss 0.031 | sym 0.051 | FPS    2597 |  14.3 min
+Iter 0044/1831 | Steps 1,441,792 | R/step +1.507 | EpLen  664.3 | vx +0.194 | style +0.495 | lvl 0.04 (0% max) | KL 0.0075 clip 0.103 | std 0.428 lr 1.0e-04 | Vloss 0.035 | sym 0.048 | FPS    2610 |  14.5 min
+Iter 0045/1831 | Steps 1,474,560 | R/step +1.499 | EpLen  625.3 | vx +0.187 | style +0.491 | lvl 0.04 (0% max) | KL 0.0073 clip 0.100 | std 0.428 lr 1.0e-04 | Vloss 0.030 | sym 0.047 | FPS    2613 |  14.7 min
+Iter 0046/1831 | Steps 1,507,328 | R/step +1.510 | EpLen  648.4 | vx +0.182 | style +0.501 | lvl 0.04 (0% max) | KL 0.0075 clip 0.104 | std 0.428 lr 1.0e-04 | Vloss 0.027 | sym 0.045 | FPS    2597 |  14.9 min
+Iter 0047/1831 | Steps 1,540,096 | R/step +1.511 | EpLen  671.7 | vx +0.177 | style +0.503 | lvl 0.04 (0% max) | KL 0.0077 clip 0.107 | std 0.428 lr 1.0e-04 | Vloss 0.025 | sym 0.044 | FPS    2584 |  15.1 min
+Iter 0048/1831 | Steps 1,572,864 | R/step +1.507 | EpLen  692.8 | vx +0.178 | style +0.500 | lvl 0.04 (0% max) | KL 0.0082 clip 0.114 | std 0.428 lr 1.0e-04 | Vloss 0.026 | sym 0.043 | FPS    2579 |  15.4 min
+Iter 0049/1831 | Steps 1,605,632 | R/step +1.501 | EpLen  611.8 | vx +0.182 | style +0.498 | lvl 0.04 (0% max) | KL 0.0083 clip 0.116 | std 0.428 lr 1.0e-04 | Vloss 0.027 | sym 0.042 | FPS    2582 |  15.6 min
+Iter 0050/1831 | Steps 1,638,400 | R/step +1.507 | EpLen  696.6 | vx +0.174 | style +0.501 | lvl 0.03 (0% max) | KL 0.0078 clip 0.109 | std 0.428 lr 1.0e-04 | Vloss 0.030 | sym 0.041 | FPS    2591 |  15.8 min
+Iter 0051/1831 | Steps 1,671,168 | R/step +1.506 | EpLen  607.9 | vx +0.170 | style +0.502 | lvl 0.03 (0% max) | KL 0.0074 clip 0.100 | std 0.428 lr 1.0e-04 | Vloss 0.025 | sym 0.041 | FPS    2596 |  16.0 min
+Iter 0052/1831 | Steps 1,703,936 | R/step +1.507 | EpLen  688.3 | vx +0.166 | style +0.500 | lvl 0.03 (0% max) | KL 0.0074 clip 0.101 | std 0.428 lr 1.0e-04 | Vloss 0.020 | sym 0.040 | FPS    2597 |  16.2 min
+Iter 0053/1831 | Steps 1,736,704 | R/step +1.501 | EpLen  686.8 | vx +0.161 | style +0.499 | lvl 0.03 (0% max) | KL 0.0072 clip 0.095 | std 0.428 lr 1.0e-04 | Vloss 0.024 | sym 0.039 | FPS    2589 |  16.4 min
+Iter 0054/1831 | Steps 1,769,472 | R/step +1.487 | EpLen  592.3 | vx +0.167 | style +0.488 | lvl 0.03 (0% max) | KL 0.0075 clip 0.103 | std 0.428 lr 1.0e-04 | Vloss 0.029 | sym 0.039 | FPS    2585 |  16.6 min
+Iter 0055/1831 | Steps 1,802,240 | R/step +1.486 | EpLen  519.3 | vx +0.170 | style +0.488 | lvl 0.03 (0% max) | KL 0.0079 clip 0.109 | std 0.428 lr 1.0e-04 | Vloss 0.039 | sym 0.038 | FPS    2583 |  16.8 min
+Iter 0056/1831 | Steps 1,835,008 | R/step +1.475 | EpLen  603.4 | vx +0.167 | style +0.484 | lvl 0.02 (0% max) | KL 0.0071 clip 0.093 | std 0.428 lr 1.0e-04 | Vloss 0.025 | sym 0.037 | FPS    2588 |  17.0 min
+Iter 0057/1831 | Steps 1,867,776 | R/step +1.493 | EpLen  732.5 | vx +0.162 | style +0.495 | lvl 0.02 (0% max) | KL 0.0071 clip 0.093 | std 0.428 lr 1.0e-04 | Vloss 0.036 | sym 0.037 | FPS    2598 |  17.3 min
+Iter 0058/1831 | Steps 1,900,544 | R/step +1.473 | EpLen  664.5 | vx +0.168 | style +0.481 | lvl 0.02 (0% max) | KL 0.0071 clip 0.095 | std 0.428 lr 1.0e-04 | Vloss 0.034 | sym 0.037 | FPS    2597 |  17.5 min
+Iter 0059/1831 | Steps 1,933,312 | R/step +1.461 | EpLen  554.1 | vx +0.165 | style +0.478 | lvl 0.02 (0% max) | KL 0.0074 clip 0.098 | std 0.428 lr 1.0e-04 | Vloss 0.034 | sym 0.037 | FPS    2597 |  17.7 min
+            levels: L2 d=0.22: -1.32 m, falls 6 | L5 d=0.56: -0.82 m, falls 2 | L9 d=1.00: -1.04 m, falls 8
+[Eval Iter 0060] cmd 0.38 m/s | Dur: 7.21s (max 3.96s) | Dist: -1.06/3.75 m | Vel: -0.032 m/s | Falls: 16/8 | Drift: 0.26 m, yaw 91.2 deg | Walk success: 0%
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_0060.pkl
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_latest.pkl
+Iter 0060/1831 | Steps 1,966,080 | R/step +1.470 | EpLen  662.2 | vx +0.166 | style +0.483 | lvl 0.02 (0% max) | KL 0.0068 clip 0.088 | std 0.428 lr 1.0e-04 | Vloss 0.030 | sym 0.036 | FPS    2595 |  17.9 min
+Iter 0061/1831 | Steps 1,998,848 | R/step +1.474 | EpLen  602.0 | vx +0.160 | style +0.486 | lvl 0.01 (0% max) | KL 0.0070 clip 0.092 | std 0.428 lr 1.0e-04 | Vloss 0.026 | sym 0.035 | FPS    2547 |  19.0 min
+Iter 0062/1831 | Steps 2,031,616 | R/step +1.474 | EpLen  664.2 | vx +0.152 | style +0.489 | lvl 0.01 (0% max) | KL 0.0073 clip 0.098 | std 0.428 lr 1.0e-04 | Vloss 0.023 | sym 0.034 | FPS    2562 |  19.2 min
+Iter 0063/1831 | Steps 2,064,384 | R/step +1.476 | EpLen  746.3 | vx +0.154 | style +0.493 | lvl 0.01 (0% max) | KL 0.0072 clip 0.098 | std 0.428 lr 1.0e-04 | Vloss 0.025 | sym 0.035 | FPS    2546 |  19.4 min
+Iter 0064/1831 | Steps 2,097,152 | R/step +1.488 | EpLen  699.1 | vx +0.154 | style +0.501 | lvl 0.01 (0% max) | KL 0.0072 clip 0.097 | std 0.428 lr 1.0e-04 | Vloss 0.023 | sym 0.033 | FPS    2400 |  19.6 min
+Iter 0065/1831 | Steps 2,129,920 | R/step +1.488 | EpLen  692.5 | vx +0.148 | style +0.504 | lvl 0.01 (0% max) | KL 0.0071 clip 0.095 | std 0.428 lr 1.0e-04 | Vloss 0.024 | sym 0.033 | FPS    2383 |  19.9 min
+Iter 0066/1831 | Steps 2,162,688 | R/step +1.478 | EpLen  628.0 | vx +0.145 | style +0.497 | lvl 0.01 (0% max) | KL 0.0074 clip 0.100 | std 0.428 lr 1.0e-04 | Vloss 0.023 | sym 0.034 | FPS    2469 |  20.1 min
+Iter 0067/1831 | Steps 2,195,456 | R/step +1.470 | EpLen  645.2 | vx +0.143 | style +0.495 | lvl 0.01 (0% max) | KL 0.0076 clip 0.104 | std 0.428 lr 1.0e-04 | Vloss 0.021 | sym 0.033 | FPS    2579 |  20.3 min
+Iter 0068/1831 | Steps 2,228,224 | R/step +1.465 | EpLen  628.6 | vx +0.146 | style +0.491 | lvl 0.01 (0% max) | KL 0.0074 clip 0.098 | std 0.428 lr 1.0e-04 | Vloss 0.022 | sym 0.033 | FPS    2578 |  20.5 min
+Iter 0069/1831 | Steps 2,260,992 | R/step +1.473 | EpLen  616.2 | vx +0.141 | style +0.497 | lvl 0.01 (0% max) | KL 0.0077 clip 0.108 | std 0.428 lr 1.0e-04 | Vloss 0.028 | sym 0.032 | FPS    2585 |  20.7 min
+Iter 0070/1831 | Steps 2,293,760 | R/step +1.462 | EpLen  676.9 | vx +0.137 | style +0.486 | lvl 0.01 (0% max) | KL 0.0072 clip 0.095 | std 0.428 lr 1.0e-04 | Vloss 0.023 | sym 0.032 | FPS    2595 |  20.9 min
+Iter 0071/1831 | Steps 2,326,528 | R/step +1.460 | EpLen  707.3 | vx +0.139 | style +0.489 | lvl 0.01 (0% max) | KL 0.0077 clip 0.105 | std 0.428 lr 1.0e-04 | Vloss 0.026 | sym 0.032 | FPS    2470 |  21.1 min
+Iter 0072/1831 | Steps 2,359,296 | R/step +1.458 | EpLen  697.0 | vx +0.131 | style +0.491 | lvl 0.01 (0% max) | KL 0.0073 clip 0.098 | std 0.428 lr 1.0e-04 | Vloss 0.025 | sym 0.030 | FPS    2316 |  21.4 min
+Iter 0073/1831 | Steps 2,392,064 | R/step +1.459 | EpLen  714.9 | vx +0.123 | style +0.493 | lvl 0.00 (0% max) | KL 0.0071 clip 0.095 | std 0.428 lr 1.0e-04 | Vloss 0.023 | sym 0.030 | FPS    2440 |  21.6 min
+Iter 0074/1831 | Steps 2,424,832 | R/step +1.455 | EpLen  763.1 | vx +0.120 | style +0.492 | lvl 0.00 (0% max) | KL 0.0074 clip 0.100 | std 0.428 lr 1.0e-04 | Vloss 0.023 | sym 0.030 | FPS    2442 |  21.8 min
+Iter 0075/1831 | Steps 2,457,600 | R/step +1.447 | EpLen  673.4 | vx +0.119 | style +0.488 | lvl 0.00 (0% max) | KL 0.0081 clip 0.113 | std 0.428 lr 1.0e-04 | Vloss 0.027 | sym 0.030 | FPS    2390 |  22.1 min
+Iter 0076/1831 | Steps 2,490,368 | R/step +1.444 | EpLen  708.2 | vx +0.117 | style +0.487 | lvl 0.00 (0% max) | KL 0.0076 clip 0.104 | std 0.428 lr 1.0e-04 | Vloss 0.023 | sym 0.029 | FPS    2520 |  22.3 min
+Iter 0077/1831 | Steps 2,523,136 | R/step +1.445 | EpLen  749.9 | vx +0.117 | style +0.485 | lvl 0.00 (0% max) | KL 0.0072 clip 0.095 | std 0.428 lr 1.0e-04 | Vloss 0.028 | sym 0.029 | FPS    2588 |  22.5 min
+Iter 0078/1831 | Steps 2,555,904 | R/step +1.453 | EpLen  639.8 | vx +0.117 | style +0.490 | lvl 0.00 (0% max) | KL 0.0079 clip 0.111 | std 0.428 lr 1.0e-04 | Vloss 0.024 | sym 0.029 | FPS    2563 |  22.7 min
+Iter 0079/1831 | Steps 2,588,672 | R/step +1.463 | EpLen  673.2 | vx +0.121 | style +0.497 | lvl 0.00 (0% max) | KL 0.0068 clip 0.086 | std 0.428 lr 1.0e-04 | Vloss 0.018 | sym 0.028 | FPS    2587 |  22.9 min
+            levels: L2 d=0.22: -0.64 m, falls 0 | L5 d=0.56: -1.02 m, falls 2 | L9 d=1.00: -0.88 m, falls 8
+[Eval Iter 0080] cmd 0.38 m/s | Dur: 7.16s (max 3.16s) | Dist: -0.85/3.75 m | Vel: -0.129 m/s | Falls: 10/8 | Drift: 0.18 m, yaw 71.4 deg | Walk success: 0%
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_0080.pkl
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_latest.pkl
+Iter 0080/1831 | Steps 2,621,440 | R/step +1.474 | EpLen  762.0 | vx +0.122 | style +0.501 | lvl 0.00 (0% max) | KL 0.0076 clip 0.104 | std 0.428 lr 1.0e-04 | Vloss 0.027 | sym 0.028 | FPS    2584 |  23.1 min
+Iter 0081/1831 | Steps 2,654,208 | R/step +1.454 | EpLen  713.0 | vx +0.116 | style +0.489 | lvl 0.00 (0% max) | KL 0.0071 clip 0.095 | std 0.428 lr 1.0e-04 | Vloss 0.025 | sym 0.028 | FPS    2551 |  24.2 min
+Iter 0082/1831 | Steps 2,686,976 | R/step +1.456 | EpLen  717.8 | vx +0.124 | style +0.490 | lvl 0.00 (0% max) | KL 0.0067 clip 0.087 | std 0.428 lr 1.0e-04 | Vloss 0.028 | sym 0.028 | FPS    2565 |  24.4 min
+Iter 0083/1831 | Steps 2,719,744 | R/step +1.449 | EpLen  672.9 | vx +0.119 | style +0.488 | lvl 0.00 (0% max) | KL 0.0075 clip 0.101 | std 0.429 lr 1.0e-04 | Vloss 0.025 | sym 0.028 | FPS    2597 |  24.6 min
+Iter 0084/1831 | Steps 2,752,512 | R/step +1.456 | EpLen  735.0 | vx +0.119 | style +0.488 | lvl 0.00 (0% max) | KL 0.0077 clip 0.107 | std 0.429 lr 1.0e-04 | Vloss 0.022 | sym 0.027 | FPS    2611 |  24.8 min
+Iter 0085/1831 | Steps 2,785,280 | R/step +1.461 | EpLen  772.7 | vx +0.123 | style +0.491 | lvl 0.00 (0% max) | KL 0.0081 clip 0.112 | std 0.429 lr 1.0e-04 | Vloss 0.030 | sym 0.026 | FPS    2611 |  25.1 min
+Iter 0086/1831 | Steps 2,818,048 | R/step +1.446 | EpLen  683.4 | vx +0.124 | style +0.479 | lvl 0.00 (0% max) | KL 0.0072 clip 0.096 | std 0.429 lr 1.0e-04 | Vloss 0.024 | sym 0.027 | FPS    2596 |  25.3 min
+Iter 0087/1831 | Steps 2,850,816 | R/step +1.447 | EpLen  656.3 | vx +0.129 | style +0.485 | lvl 0.00 (0% max) | KL 0.0071 clip 0.097 | std 0.429 lr 1.0e-04 | Vloss 0.032 | sym 0.028 | FPS    2588 |  25.5 min
+Iter 0088/1831 | Steps 2,883,584 | R/step +1.445 | EpLen  747.3 | vx +0.122 | style +0.485 | lvl 0.00 (0% max) | KL 0.0073 clip 0.097 | std 0.429 lr 1.0e-04 | Vloss 0.025 | sym 0.027 | FPS    2585 |  25.7 min
+Iter 0089/1831 | Steps 2,916,352 | R/step +1.462 | EpLen  624.2 | vx +0.120 | style +0.494 | lvl 0.00 (0% max) | KL 0.0074 clip 0.100 | std 0.429 lr 1.0e-04 | Vloss 0.023 | sym 0.026 | FPS    2592 |  25.9 min
+Iter 0090/1831 | Steps 2,949,120 | R/step +1.464 | EpLen  753.9 | vx +0.117 | style +0.496 | lvl 0.00 (0% max) | KL 0.0074 clip 0.101 | std 0.429 lr 1.0e-04 | Vloss 0.027 | sym 0.026 | FPS    2592 |  26.1 min
+Iter 0091/1831 | Steps 2,981,888 | R/step +1.443 | EpLen  700.0 | vx +0.121 | style +0.483 | lvl 0.00 (0% max) | KL 0.0080 clip 0.111 | std 0.429 lr 1.0e-04 | Vloss 0.028 | sym 0.026 | FPS    2595 |  26.3 min
+Iter 0092/1831 | Steps 3,014,656 | R/step +1.447 | EpLen  647.9 | vx +0.122 | style +0.488 | lvl 0.00 (0% max) | KL 0.0072 clip 0.095 | std 0.429 lr 1.0e-04 | Vloss 0.029 | sym 0.025 | FPS    2596 |  26.5 min
+Iter 0093/1831 | Steps 3,047,424 | R/step +1.429 | EpLen  739.1 | vx +0.109 | style +0.485 | lvl 0.00 (0% max) | KL 0.0069 clip 0.090 | std 0.429 lr 1.0e-04 | Vloss 0.028 | sym 0.026 | FPS    2592 |  26.7 min
+Iter 0094/1831 | Steps 3,080,192 | R/step +1.421 | EpLen  708.6 | vx +0.108 | style +0.480 | lvl 0.00 (0% max) | KL 0.0071 clip 0.092 | std 0.429 lr 1.0e-04 | Vloss 0.031 | sym 0.026 | FPS    2589 |  27.0 min
+Iter 0095/1831 | Steps 3,112,960 | R/step +1.428 | EpLen  724.8 | vx +0.103 | style +0.490 | lvl 0.00 (0% max) | KL 0.0079 clip 0.110 | std 0.429 lr 1.0e-04 | Vloss 0.027 | sym 0.026 | FPS    2580 |  27.2 min
+Iter 0096/1831 | Steps 3,145,728 | R/step +1.422 | EpLen  657.5 | vx +0.090 | style +0.490 | lvl 0.00 (0% max) | KL 0.0067 clip 0.087 | std 0.429 lr 1.0e-04 | Vloss 0.028 | sym 0.026 | FPS    2357 |  27.4 min
+Iter 0097/1831 | Steps 3,178,496 | R/step +1.409 | EpLen  663.4 | vx +0.086 | style +0.483 | lvl 0.00 (0% max) | KL 0.0074 clip 0.099 | std 0.429 lr 1.0e-04 | Vloss 0.022 | sym 0.025 | FPS    2439 |  27.6 min
+Iter 0098/1831 | Steps 3,211,264 | R/step +1.421 | EpLen  703.3 | vx +0.086 | style +0.490 | lvl 0.00 (0% max) | KL 0.0067 clip 0.087 | std 0.429 lr 1.0e-04 | Vloss 0.024 | sym 0.026 | FPS    2581 |  27.8 min
+Iter 0099/1831 | Steps 3,244,032 | R/step +1.433 | EpLen  684.1 | vx +0.098 | style +0.492 | lvl 0.00 (0% max) | KL 0.0072 clip 0.096 | std 0.429 lr 1.0e-04 | Vloss 0.019 | sym 0.026 | FPS    2597 |  28.0 min
+            levels: L2 d=0.22: -1.24 m, falls 6 | L5 d=0.56: -1.16 m, falls 2 | L9 d=1.00: -0.92 m, falls 8
+[Eval Iter 0100] cmd 0.38 m/s | Dur: 7.47s (max 2.82s) | Dist: -1.11/3.75 m | Vel: -0.019 m/s | Falls: 16/8 | Drift: 0.24 m, yaw 97.4 deg | Walk success: 0%
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_0100.pkl
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_latest.pkl
+Iter 0100/1831 | Steps 3,276,800 | R/step +1.443 | EpLen  691.4 | vx +0.093 | style +0.498 | lvl 0.00 (0% max) | KL 0.0075 clip 0.102 | std 0.429 lr 1.0e-04 | Vloss 0.021 | sym 0.024 | FPS    2595 |  28.3 min
+Iter 0101/1831 | Steps 3,309,568 | R/step +1.429 | EpLen  640.7 | vx +0.096 | style +0.488 | lvl 0.00 (0% max) | KL 0.0077 clip 0.107 | std 0.429 lr 1.0e-04 | Vloss 0.026 | sym 0.025 | FPS    2551 |  29.3 min
+Iter 0102/1831 | Steps 3,342,336 | R/step +1.437 | EpLen  741.0 | vx +0.095 | style +0.495 | lvl 0.00 (0% max) | KL 0.0075 clip 0.101 | std 0.429 lr 1.0e-04 | Vloss 0.023 | sym 0.024 | FPS    2571 |  29.5 min
+Iter 0103/1831 | Steps 3,375,104 | R/step +1.427 | EpLen  686.8 | vx +0.094 | style +0.490 | lvl 0.00 (0% max) | KL 0.0076 clip 0.104 | std 0.430 lr 1.0e-04 | Vloss 0.022 | sym 0.025 | FPS    2595 |  29.8 min
+Iter 0104/1831 | Steps 3,407,872 | R/step +1.429 | EpLen  721.1 | vx +0.096 | style +0.490 | lvl 0.00 (0% max) | KL 0.0082 clip 0.114 | std 0.430 lr 1.0e-04 | Vloss 0.021 | sym 0.024 | FPS    2611 |  30.0 min
+Iter 0105/1831 | Steps 3,440,640 | R/step +1.432 | EpLen  748.0 | vx +0.100 | style +0.494 | lvl 0.00 (0% max) | KL 0.0076 clip 0.102 | std 0.430 lr 1.0e-04 | Vloss 0.022 | sym 0.024 | FPS    2612 |  30.2 min
+Iter 0106/1831 | Steps 3,473,408 | R/step +1.436 | EpLen  694.0 | vx +0.098 | style +0.493 | lvl 0.00 (0% max) | KL 0.0074 clip 0.099 | std 0.430 lr 1.0e-04 | Vloss 0.024 | sym 0.023 | FPS    2602 |  30.4 min
+Iter 0107/1831 | Steps 3,506,176 | R/step +1.432 | EpLen  752.2 | vx +0.093 | style +0.493 | lvl 0.00 (0% max) | KL 0.0074 clip 0.100 | std 0.429 lr 1.0e-04 | Vloss 0.018 | sym 0.024 | FPS    2594 |  30.6 min
+Iter 0108/1831 | Steps 3,538,944 | R/step +1.421 | EpLen  706.3 | vx +0.086 | style +0.492 | lvl 0.00 (0% max) | KL 0.0072 clip 0.097 | std 0.429 lr 1.0e-04 | Vloss 0.028 | sym 0.024 | FPS    2581 |  30.8 min
+Iter 0109/1831 | Steps 3,571,712 | R/step +1.420 | EpLen  638.8 | vx +0.091 | style +0.489 | lvl 0.00 (0% max) | KL 0.0071 clip 0.094 | std 0.429 lr 1.0e-04 | Vloss 0.026 | sym 0.023 | FPS    2593 |  31.0 min
+Iter 0110/1831 | Steps 3,604,480 | R/step +1.422 | EpLen  730.7 | vx +0.092 | style +0.488 | lvl 0.00 (0% max) | KL 0.0070 clip 0.090 | std 0.429 lr 1.0e-04 | Vloss 0.020 | sym 0.023 | FPS    2598 |  31.2 min
+Iter 0111/1831 | Steps 3,637,248 | R/step +1.447 | EpLen  691.7 | vx +0.090 | style +0.502 | lvl 0.00 (0% max) | KL 0.0073 clip 0.099 | std 0.429 lr 1.0e-04 | Vloss 0.023 | sym 0.022 | FPS    2595 |  31.4 min
+Iter 0112/1831 | Steps 3,670,016 | R/step +1.434 | EpLen  757.1 | vx +0.093 | style +0.495 | lvl 0.00 (0% max) | KL 0.0076 clip 0.102 | std 0.429 lr 1.0e-04 | Vloss 0.026 | sym 0.024 | FPS    2605 |  31.6 min
+Iter 0113/1831 | Steps 3,702,784 | R/step +1.421 | EpLen  743.4 | vx +0.090 | style +0.487 | lvl 0.00 (0% max) | KL 0.0083 clip 0.117 | std 0.429 lr 1.0e-04 | Vloss 0.026 | sym 0.024 | FPS    2591 |  31.9 min
+Iter 0114/1831 | Steps 3,735,552 | R/step +1.428 | EpLen  694.4 | vx +0.084 | style +0.494 | lvl 0.00 (0% max) | KL 0.0075 clip 0.103 | std 0.429 lr 1.0e-04 | Vloss 0.016 | sym 0.023 | FPS    2602 |  32.1 min
+Iter 0115/1831 | Steps 3,768,320 | R/step +1.427 | EpLen  762.8 | vx +0.077 | style +0.497 | lvl 0.00 (0% max) | KL 0.0071 clip 0.096 | std 0.429 lr 1.0e-04 | Vloss 0.023 | sym 0.023 | FPS    2592 |  32.3 min
+Iter 0116/1831 | Steps 3,801,088 | R/step +1.397 | EpLen  771.9 | vx +0.071 | style +0.487 | lvl 0.00 (0% max) | KL 0.0078 clip 0.106 | std 0.429 lr 1.0e-04 | Vloss 0.019 | sym 0.023 | FPS    2589 |  32.5 min
+Iter 0117/1831 | Steps 3,833,856 | R/step +1.417 | EpLen  794.9 | vx +0.064 | style +0.501 | lvl 0.00 (0% max) | KL 0.0082 clip 0.114 | std 0.429 lr 1.0e-04 | Vloss 0.019 | sym 0.023 | FPS    2591 |  32.7 min
+Iter 0118/1831 | Steps 3,866,624 | R/step +1.416 | EpLen  794.9 | vx +0.059 | style +0.502 | lvl 0.00 (0% max) | KL 0.0073 clip 0.099 | std 0.429 lr 1.0e-04 | Vloss 0.017 | sym 0.022 | FPS    2606 |  32.9 min
+Iter 0119/1831 | Steps 3,899,392 | R/step +1.402 | EpLen  795.1 | vx +0.051 | style +0.498 | lvl 0.00 (0% max) | KL 0.0079 clip 0.109 | std 0.429 lr 1.0e-04 | Vloss 0.021 | sym 0.023 | FPS    2600 |  33.1 min
+            levels: L2 d=0.22: -0.79 m, falls 0 | L5 d=0.56: -1.15 m, falls 3 | L9 d=1.00: -0.98 m, falls 8
+[Eval Iter 0120] cmd 0.38 m/s | Dur: 7.36s (max 3.52s) | Dist: -0.97/3.75 m | Vel: -0.113 m/s | Falls: 11/8 | Drift: 0.17 m, yaw 94.8 deg | Walk success: 0%
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_0120.pkl
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_latest.pkl
+Iter 0120/1831 | Steps 3,932,160 | R/step +1.403 | EpLen  752.5 | vx +0.058 | style +0.496 | lvl 0.00 (0% max) | KL 0.0080 clip 0.112 | std 0.429 lr 1.0e-04 | Vloss 0.021 | sym 0.022 | FPS    2605 |  33.3 min
+Iter 0121/1831 | Steps 3,964,928 | R/step +1.414 | EpLen  765.8 | vx +0.061 | style +0.499 | lvl 0.00 (0% max) | KL 0.0086 clip 0.125 | std 0.429 lr 1.0e-04 | Vloss 0.017 | sym 0.022 | FPS    2547 |  34.4 min
+Iter 0122/1831 | Steps 3,997,696 | R/step +1.421 | EpLen  671.7 | vx +0.065 | style +0.498 | lvl 0.00 (0% max) | KL 0.0071 clip 0.092 | std 0.429 lr 1.0e-04 | Vloss 0.018 | sym 0.022 | FPS    2578 |  34.6 min
+Iter 0123/1831 | Steps 4,030,464 | R/step +1.419 | EpLen  749.5 | vx +0.069 | style +0.496 | lvl 0.00 (0% max) | KL 0.0086 clip 0.123 | std 0.429 lr 1.0e-04 | Vloss 0.020 | sym 0.022 | FPS    2599 |  34.8 min
+Iter 0124/1831 | Steps 4,063,232 | R/step +1.430 | EpLen  799.0 | vx +0.069 | style +0.505 | lvl 0.00 (0% max) | KL 0.0075 clip 0.101 | std 0.429 lr 1.0e-04 | Vloss 0.020 | sym 0.021 | FPS    2615 |  35.1 min
+Iter 0125/1831 | Steps 4,096,000 | R/step +1.418 | EpLen  788.4 | vx +0.072 | style +0.501 | lvl 0.00 (0% max) | KL 0.0079 clip 0.111 | std 0.429 lr 1.0e-04 | Vloss 0.022 | sym 0.022 | FPS    2607 |  35.3 min
+Iter 0126/1831 | Steps 4,128,768 | R/step +1.427 | EpLen  839.3 | vx +0.067 | style +0.498 | lvl 0.00 (0% max) | KL 0.0079 clip 0.111 | std 0.429 lr 1.0e-04 | Vloss 0.018 | sym 0.021 | FPS    2603 |  35.5 min
+Iter 0127/1831 | Steps 4,161,536 | R/step +1.432 | EpLen  722.0 | vx +0.077 | style +0.498 | lvl 0.00 (0% max) | KL 0.0070 clip 0.093 | std 0.429 lr 1.0e-04 | Vloss 0.019 | sym 0.022 | FPS    2581 |  35.7 min
+Iter 0128/1831 | Steps 4,194,304 | R/step +1.442 | EpLen  768.9 | vx +0.084 | style +0.502 | lvl 0.00 (0% max) | KL 0.0076 clip 0.105 | std 0.429 lr 1.0e-04 | Vloss 0.020 | sym 0.022 | FPS    2587 |  35.9 min
+Iter 0129/1831 | Steps 4,227,072 | R/step +1.439 | EpLen  823.8 | vx +0.080 | style +0.504 | lvl 0.00 (0% max) | KL 0.0078 clip 0.107 | std 0.429 lr 1.0e-04 | Vloss 0.023 | sym 0.023 | FPS    2583 |  36.1 min
+Iter 0130/1831 | Steps 4,259,840 | R/step +1.424 | EpLen  756.1 | vx +0.086 | style +0.493 | lvl 0.00 (0% max) | KL 0.0074 clip 0.099 | std 0.429 lr 1.0e-04 | Vloss 0.027 | sym 0.022 | FPS    2601 |  36.3 min
+Iter 0131/1831 | Steps 4,292,608 | R/step +1.430 | EpLen  767.3 | vx +0.074 | style +0.502 | lvl 0.00 (0% max) | KL 0.0076 clip 0.105 | std 0.429 lr 1.0e-04 | Vloss 0.025 | sym 0.022 | FPS    2597 |  36.5 min
+Iter 0132/1831 | Steps 4,325,376 | R/step +1.419 | EpLen  693.5 | vx +0.073 | style +0.493 | lvl 0.00 (0% max) | KL 0.0073 clip 0.097 | std 0.429 lr 1.0e-04 | Vloss 0.028 | sym 0.022 | FPS    2607 |  36.7 min
+Iter 0133/1831 | Steps 4,358,144 | R/step +1.419 | EpLen  760.4 | vx +0.073 | style +0.496 | lvl 0.00 (0% max) | KL 0.0067 clip 0.088 | std 0.429 lr 1.0e-04 | Vloss 0.024 | sym 0.022 | FPS    2591 |  36.9 min
+Iter 0134/1831 | Steps 4,390,912 | R/step +1.424 | EpLen  784.5 | vx +0.071 | style +0.503 | lvl 0.00 (0% max) | KL 0.0078 clip 0.107 | std 0.429 lr 1.0e-04 | Vloss 0.026 | sym 0.023 | FPS    2597 |  37.2 min
+Iter 0135/1831 | Steps 4,423,680 | R/step +1.424 | EpLen  756.1 | vx +0.073 | style +0.499 | lvl 0.00 (0% max) | KL 0.0079 clip 0.110 | std 0.429 lr 1.0e-04 | Vloss 0.020 | sym 0.023 | FPS    2582 |  37.4 min
+Iter 0136/1831 | Steps 4,456,448 | R/step +1.450 | EpLen  777.2 | vx +0.075 | style +0.514 | lvl 0.00 (0% max) | KL 0.0080 clip 0.111 | std 0.430 lr 1.0e-04 | Vloss 0.022 | sym 0.022 | FPS    2596 |  37.6 min
+Iter 0137/1831 | Steps 4,489,216 | R/step +1.423 | EpLen  697.6 | vx +0.072 | style +0.495 | lvl 0.00 (0% max) | KL 0.0076 clip 0.101 | std 0.430 lr 1.0e-04 | Vloss 0.019 | sym 0.022 | FPS    2587 |  37.8 min
+Iter 0138/1831 | Steps 4,521,984 | R/step +1.429 | EpLen  797.3 | vx +0.072 | style +0.503 | lvl 0.00 (0% max) | KL 0.0071 clip 0.094 | std 0.430 lr 1.0e-04 | Vloss 0.025 | sym 0.022 | FPS    2600 |  38.0 min
+Iter 0139/1831 | Steps 4,554,752 | R/step +1.423 | EpLen  745.4 | vx +0.071 | style +0.497 | lvl 0.00 (0% max) | KL 0.0079 clip 0.108 | std 0.430 lr 1.0e-04 | Vloss 0.020 | sym 0.022 | FPS    2589 |  38.2 min
+            levels: L2 d=0.22: -0.67 m, falls 0 | L5 d=0.56: -1.20 m, falls 3 | L9 d=1.00: -1.15 m, falls 8
+[Eval Iter 0140] cmd 0.38 m/s | Dur: 7.55s (max 3.20s) | Dist: -1.01/3.75 m | Vel: -0.115 m/s | Falls: 11/8 | Drift: 0.13 m, yaw 99.8 deg | Walk success: 0%
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_0140.pkl
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_latest.pkl
+Iter 0140/1831 | Steps 4,587,520 | R/step +1.440 | EpLen  749.7 | vx +0.076 | style +0.505 | lvl 0.00 (0% max) | KL 0.0074 clip 0.100 | std 0.430 lr 1.0e-04 | Vloss 0.018 | sym 0.022 | FPS    2598 |  38.4 min
+Iter 0141/1831 | Steps 4,620,288 | R/step +1.437 | EpLen  699.4 | vx +0.072 | style +0.503 | lvl 0.00 (0% max) | KL 0.0079 clip 0.110 | std 0.429 lr 1.0e-04 | Vloss 0.018 | sym 0.022 | FPS    2544 |  39.5 min
+Iter 0142/1831 | Steps 4,653,056 | R/step +1.445 | EpLen  751.1 | vx +0.079 | style +0.505 | lvl 0.00 (0% max) | KL 0.0078 clip 0.108 | std 0.429 lr 1.0e-04 | Vloss 0.021 | sym 0.021 | FPS    2566 |  39.7 min
+Iter 0143/1831 | Steps 4,685,824 | R/step +1.449 | EpLen  786.8 | vx +0.080 | style +0.507 | lvl 0.00 (0% max) | KL 0.0079 clip 0.108 | std 0.429 lr 1.0e-04 | Vloss 0.019 | sym 0.021 | FPS    2595 |  39.9 min
+Iter 0144/1831 | Steps 4,718,592 | R/step +1.448 | EpLen  764.5 | vx +0.086 | style +0.506 | lvl 0.00 (0% max) | KL 0.0079 clip 0.110 | std 0.429 lr 1.0e-04 | Vloss 0.027 | sym 0.021 | FPS    2621 |  40.1 min
+Iter 0145/1831 | Steps 4,751,360 | R/step +1.456 | EpLen  761.5 | vx +0.088 | style +0.508 | lvl 0.00 (0% max) | KL 0.0080 clip 0.111 | std 0.429 lr 1.0e-04 | Vloss 0.019 | sym 0.021 | FPS    2610 |  40.4 min
+Iter 0146/1831 | Steps 4,784,128 | R/step +1.457 | EpLen  765.0 | vx +0.090 | style +0.508 | lvl 0.00 (0% max) | KL 0.0076 clip 0.103 | std 0.429 lr 1.0e-04 | Vloss 0.019 | sym 0.021 | FPS    2610 |  40.6 min
+Iter 0147/1831 | Steps 4,816,896 | R/step +1.450 | EpLen  768.2 | vx +0.090 | style +0.503 | lvl 0.00 (0% max) | KL 0.0082 clip 0.114 | std 0.429 lr 1.0e-04 | Vloss 0.023 | sym 0.020 | FPS    2582 |  40.8 min
+Iter 0148/1831 | Steps 4,849,664 | R/step +1.452 | EpLen  699.7 | vx +0.083 | style +0.507 | lvl 0.00 (0% max) | KL 0.0077 clip 0.103 | std 0.430 lr 1.0e-04 | Vloss 0.022 | sym 0.021 | FPS    2582 |  41.0 min
+Iter 0149/1831 | Steps 4,882,432 | R/step +1.444 | EpLen  735.3 | vx +0.083 | style +0.504 | lvl 0.00 (0% max) | KL 0.0066 clip 0.084 | std 0.430 lr 1.0e-04 | Vloss 0.022 | sym 0.021 | FPS    2578 |  41.2 min
+Iter 0150/1831 | Steps 4,915,200 | R/step +1.451 | EpLen  739.7 | vx +0.083 | style +0.508 | lvl 0.00 (0% max) | KL 0.0072 clip 0.096 | std 0.430 lr 1.0e-04 | Vloss 0.016 | sym 0.020 | FPS    2596 |  41.4 min
+Iter 0151/1831 | Steps 4,947,968 | R/step +1.469 | EpLen  713.6 | vx +0.089 | style +0.514 | lvl 0.00 (0% max) | KL 0.0079 clip 0.111 | std 0.430 lr 1.0e-04 | Vloss 0.022 | sym 0.021 | FPS    2597 |  41.6 min
+Iter 0152/1831 | Steps 4,980,736 | R/step +1.447 | EpLen  742.2 | vx +0.086 | style +0.502 | lvl 0.00 (0% max) | KL 0.0085 clip 0.121 | std 0.430 lr 1.0e-04 | Vloss 0.026 | sym 0.021 | FPS    2600 |  41.8 min
+Iter 0153/1831 | Steps 5,013,504 | R/step +1.441 | EpLen  727.7 | vx +0.088 | style +0.497 | lvl 0.00 (0% max) | KL 0.0078 clip 0.106 | std 0.430 lr 1.0e-04 | Vloss 0.025 | sym 0.021 | FPS    2593 |  42.0 min
+Iter 0154/1831 | Steps 5,046,272 | R/step +1.441 | EpLen  717.6 | vx +0.094 | style +0.496 | lvl 0.00 (0% max) | KL 0.0081 clip 0.113 | std 0.430 lr 1.0e-04 | Vloss 0.028 | sym 0.020 | FPS    2596 |  42.2 min
+Iter 0155/1831 | Steps 5,079,040 | R/step +1.428 | EpLen  748.1 | vx +0.090 | style +0.489 | lvl 0.00 (0% max) | KL 0.0082 clip 0.114 | std 0.430 lr 1.0e-04 | Vloss 0.030 | sym 0.021 | FPS    2581 |  42.5 min
+Iter 0156/1831 | Steps 5,111,808 | R/step +1.430 | EpLen  715.5 | vx +0.084 | style +0.489 | lvl 0.00 (0% max) | KL 0.0078 clip 0.107 | std 0.430 lr 1.0e-04 | Vloss 0.030 | sym 0.020 | FPS    2599 |  42.7 min
+Iter 0157/1831 | Steps 5,144,576 | R/step +1.442 | EpLen  768.4 | vx +0.087 | style +0.498 | lvl 0.00 (0% max) | KL 0.0084 clip 0.119 | std 0.430 lr 1.0e-04 | Vloss 0.028 | sym 0.020 | FPS    2587 |  42.9 min
+Iter 0158/1831 | Steps 5,177,344 | R/step +1.444 | EpLen  782.4 | vx +0.079 | style +0.504 | lvl 0.00 (0% max) | KL 0.0070 clip 0.092 | std 0.430 lr 1.0e-04 | Vloss 0.028 | sym 0.019 | FPS    2597 |  43.1 min
+Iter 0159/1831 | Steps 5,210,112 | R/step +1.433 | EpLen  729.7 | vx +0.077 | style +0.493 | lvl 0.00 (0% max) | KL 0.0079 clip 0.108 | std 0.430 lr 1.0e-04 | Vloss 0.022 | sym 0.020 | FPS    2591 |  43.3 min
+            levels: L2 d=0.22: -0.83 m, falls 0 | L5 d=0.56: -0.65 m, falls 0 | L9 d=1.00: -1.09 m, falls 8
+[Eval Iter 0160] cmd 0.38 m/s | Dur: 7.65s (max 4.26s) | Dist: -0.85/3.75 m | Vel: -0.094 m/s | Falls: 8/8 | Drift: 0.18 m, yaw 106.4 deg | Walk success: 0%
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_0160.pkl
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_latest.pkl
+Iter 0160/1831 | Steps 5,242,880 | R/step +1.436 | EpLen  730.2 | vx +0.083 | style +0.500 | lvl 0.00 (0% max) | KL 0.0077 clip 0.106 | std 0.430 lr 1.0e-04 | Vloss 0.025 | sym 0.020 | FPS    2599 |  43.5 min
+Iter 0161/1831 | Steps 5,275,648 | R/step +1.434 | EpLen  718.0 | vx +0.082 | style +0.498 | lvl 0.00 (0% max) | KL 0.0077 clip 0.104 | std 0.430 lr 1.0e-04 | Vloss 0.025 | sym 0.020 | FPS    2547 |  44.6 min
+Iter 0162/1831 | Steps 5,308,416 | R/step +1.443 | EpLen  758.8 | vx +0.073 | style +0.504 | lvl 0.00 (0% max) | KL 0.0070 clip 0.093 | std 0.430 lr 1.0e-04 | Vloss 0.024 | sym 0.019 | FPS    2563 |  44.8 min
+Iter 0163/1831 | Steps 5,341,184 | R/step +1.437 | EpLen  786.2 | vx +0.073 | style +0.504 | lvl 0.00 (0% max) | KL 0.0079 clip 0.108 | std 0.430 lr 1.0e-04 | Vloss 0.023 | sym 0.020 | FPS    2592 |  45.0 min
+Iter 0164/1831 | Steps 5,373,952 | R/step +1.428 | EpLen  701.9 | vx +0.074 | style +0.497 | lvl 0.00 (0% max) | KL 0.0085 clip 0.120 | std 0.430 lr 1.0e-04 | Vloss 0.017 | sym 0.020 | FPS    2616 |  45.2 min
+Iter 0165/1831 | Steps 5,406,720 | R/step +1.445 | EpLen  770.7 | vx +0.074 | style +0.506 | lvl 0.00 (0% max) | KL 0.0076 clip 0.104 | std 0.430 lr 1.0e-04 | Vloss 0.016 | sym 0.020 | FPS    2612 |  45.4 min
+Iter 0166/1831 | Steps 5,439,488 | R/step +1.450 | EpLen  724.2 | vx +0.075 | style +0.507 | lvl 0.00 (0% max) | KL 0.0077 clip 0.106 | std 0.430 lr 1.0e-04 | Vloss 0.017 | sym 0.020 | FPS    2608 |  45.6 min
+Iter 0167/1831 | Steps 5,472,256 | R/step +1.456 | EpLen  737.8 | vx +0.077 | style +0.505 | lvl 0.00 (0% max) | KL 0.0083 clip 0.116 | std 0.430 lr 1.0e-04 | Vloss 0.021 | sym 0.020 | FPS    2584 |  45.9 min
+Iter 0168/1831 | Steps 5,505,024 | R/step +1.444 | EpLen  781.8 | vx +0.084 | style +0.499 | lvl 0.00 (0% max) | KL 0.0079 clip 0.109 | std 0.430 lr 1.0e-04 | Vloss 0.023 | sym 0.020 | FPS    2587 |  46.1 min
+Iter 0169/1831 | Steps 5,537,792 | R/step +1.446 | EpLen  762.8 | vx +0.083 | style +0.498 | lvl 0.00 (0% max) | KL 0.0073 clip 0.097 | std 0.430 lr 1.0e-04 | Vloss 0.021 | sym 0.020 | FPS    2577 |  46.3 min
+Iter 0170/1831 | Steps 5,570,560 | R/step +1.452 | EpLen  783.6 | vx +0.077 | style +0.504 | lvl 0.00 (0% max) | KL 0.0078 clip 0.107 | std 0.430 lr 1.0e-04 | Vloss 0.018 | sym 0.020 | FPS    2595 |  46.5 min
+Iter 0171/1831 | Steps 5,603,328 | R/step +1.448 | EpLen  739.6 | vx +0.070 | style +0.508 | lvl 0.00 (0% max) | KL 0.0079 clip 0.108 | std 0.430 lr 1.0e-04 | Vloss 0.019 | sym 0.019 | FPS    2595 |  46.7 min
+Iter 0172/1831 | Steps 5,636,096 | R/step +1.450 | EpLen  727.6 | vx +0.064 | style +0.509 | lvl 0.00 (0% max) | KL 0.0078 clip 0.107 | std 0.430 lr 1.0e-04 | Vloss 0.020 | sym 0.019 | FPS    2606 |  46.9 min
+Iter 0173/1831 | Steps 5,668,864 | R/step +1.449 | EpLen  733.4 | vx +0.074 | style +0.506 | lvl 0.00 (0% max) | KL 0.0070 clip 0.093 | std 0.430 lr 1.0e-04 | Vloss 0.022 | sym 0.020 | FPS    2590 |  47.1 min
+Iter 0174/1831 | Steps 5,701,632 | R/step +1.437 | EpLen  797.2 | vx +0.082 | style +0.497 | lvl 0.00 (0% max) | KL 0.0086 clip 0.121 | std 0.430 lr 1.0e-04 | Vloss 0.031 | sym 0.020 | FPS    2600 |  47.3 min
+Iter 0175/1831 | Steps 5,734,400 | R/step +1.430 | EpLen  729.6 | vx +0.081 | style +0.491 | lvl 0.00 (0% max) | KL 0.0073 clip 0.096 | std 0.430 lr 1.0e-04 | Vloss 0.024 | sym 0.020 | FPS    2586 |  47.5 min
+Iter 0176/1831 | Steps 5,767,168 | R/step +1.447 | EpLen  754.7 | vx +0.073 | style +0.505 | lvl 0.00 (0% max) | KL 0.0078 clip 0.106 | std 0.430 lr 1.0e-04 | Vloss 0.021 | sym 0.020 | FPS    2598 |  47.8 min
+Iter 0177/1831 | Steps 5,799,936 | R/step +1.452 | EpLen  703.1 | vx +0.085 | style +0.502 | lvl 0.00 (0% max) | KL 0.0076 clip 0.103 | std 0.431 lr 1.0e-04 | Vloss 0.017 | sym 0.019 | FPS    2584 |  48.0 min
+Iter 0178/1831 | Steps 5,832,704 | R/step +1.467 | EpLen  759.9 | vx +0.079 | style +0.510 | lvl 0.00 (0% max) | KL 0.0088 clip 0.123 | std 0.431 lr 1.0e-04 | Vloss 0.023 | sym 0.019 | FPS    2596 |  48.2 min
+Iter 0179/1831 | Steps 5,865,472 | R/step +1.441 | EpLen  801.7 | vx +0.088 | style +0.495 | lvl 0.00 (0% max) | KL 0.0077 clip 0.105 | std 0.431 lr 1.0e-04 | Vloss 0.021 | sym 0.020 | FPS    2584 |  48.4 min
+            levels: L2 d=0.22: -0.72 m, falls 0 | L5 d=0.56: -0.78 m, falls 0 | L9 d=1.00: -1.11 m, falls 8
+[Eval Iter 0180] cmd 0.38 m/s | Dur: 7.60s (max 3.74s) | Dist: -0.87/3.75 m | Vel: -0.094 m/s | Falls: 8/8 | Drift: 0.22 m, yaw 100.9 deg | Walk success: 0%
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_0180.pkl
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_latest.pkl
+Iter 0180/1831 | Steps 5,898,240 | R/step +1.449 | EpLen  794.5 | vx +0.079 | style +0.502 | lvl 0.00 (0% max) | KL 0.0077 clip 0.106 | std 0.431 lr 1.0e-04 | Vloss 0.017 | sym 0.019 | FPS    2600 |  48.6 min
+Iter 0181/1831 | Steps 5,931,008 | R/step +1.455 | EpLen  801.0 | vx +0.083 | style +0.505 | lvl 0.00 (0% max) | KL 0.0075 clip 0.101 | std 0.431 lr 1.0e-04 | Vloss 0.025 | sym 0.019 | FPS    2550 |  49.7 min
+Iter 0182/1831 | Steps 5,963,776 | R/step +1.444 | EpLen  752.1 | vx +0.078 | style +0.502 | lvl 0.00 (0% max) | KL 0.0083 clip 0.116 | std 0.431 lr 1.0e-04 | Vloss 0.018 | sym 0.018 | FPS    2572 |  49.9 min
+            levels: L2 d=0.22: -0.75 m, falls 0 | L5 d=0.56: -0.91 m, falls 1 | L9 d=1.00: -1.06 m, falls 8
+[Eval Iter 0183] cmd 0.38 m/s | Dur: 7.44s (max 3.06s) | Dist: -0.90/3.75 m | Vel: -0.098 m/s | Falls: 9/8 | Drift: 0.22 m, yaw 106.0 deg | Walk success: 0%
+Iter 0183/1831 | Steps 5,996,544 | R/step +1.468 | EpLen  832.4 | vx +0.081 | style +0.511 | lvl 0.00 (0% max) | KL 0.0069 clip 0.089 | std 0.431 lr 1.0e-04 | Vloss 0.021 | sym 0.018 | FPS    2596 |  50.1 min
+[!] Wall-clock budget of 50.0 min reached — stopping gracefully.
+[✓] Checkpoint saved: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_final.pkl
+
+================================================================
+ TRAINING COMPLETE
+ Stop reason: wall_clock_budget
+ Transitions: 5,996,544
+ Wall Clock:  3058.59 s (1960.6 FPS)
+ Best eval: dist -0.45 m, vel -0.053 m/s, falls 10, walk success 0%
+ Final Checkpoint: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_final.pkl
+================================================================
+

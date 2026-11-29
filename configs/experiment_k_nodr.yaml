@@ -1,0 +1,142 @@
+# Experiment K: Experiment J height-scan policy (warm start), made robust. See docs/phase4_experiment_f_fixes.md section 14.
+# experiment_k_robust has domain randomization; experiment_k_nodr is the same run without it (ablation).
+
+training:
+  terrain_promote_requires_survival: true  # J promoted robots that fell after 5 m (inflated levels)
+  eval_terrain_seed: 777                   # unseen terrain, nominal physics
+  best_metric: "success"
+  terrain_promote_distance: 5.0          # 20 s at 0.375 m/s = 7.5 m; walk > 5 m -> next level
+  terrain_demote_distance: 1.5            # fell before 1.5 m -> previous level
+  terrain_demote_progress_frac: 0.5       # NEW: also demote time-outs with < 50 % of the commanded distance
+  terrain_init_level_max: 5               # J already walks the easy levels
+  # global rows = category * 10 + level: levels 4 (d = 0.44) and 9 (d = 1.0) of each category
+  eval_levels: [4, 9, 14, 19, 24, 29, 34, 39]
+  exp_name: "experiment_k_nodr"
+  output_dir: "results/experiments"
+  seed: 42
+  num_envs: 2048                # 2048 parallel envs x 24 steps = 49,152 transitions / iteration
+  rollout_length: 24
+  total_timesteps: 400000000     # upper bound; the wall-clock budget normally stops earlier
+  max_wall_clock_minutes: 0     # set from the notebook with --max-minutes
+  max_episode_steps: 1000       # 20 s time limit (truncation, value-bootstrapped)
+  checkpoint_interval: 50
+  eval_interval: 50
+  eval_episodes: 8
+  eval_max_steps: 1000          # 20 s: long enough to reach the second obstacle row
+
+model:
+  model_id: "M4"
+  encoder_architecture: "mlp"
+  embedding_dim: 64
+  share_feature_extractor: false   # separate actor / critic history encoders
+  init_std: 0.5                    # 0.5 * action_scale 0.25 = 0.125 rad exploration noise
+  obs_dim: 60                      # 58 proprio + [sin, cos] gait clock
+  action_dim: 23
+  history_length: 5
+
+ppo:
+  symmetry_coef: 0.5               # mirror-symmetry loss (fixes limping: L/R step length 0.12 vs 0.22 m in G)
+  symmetry_warmup_iters: 0        # warm start is already symmetric (Experiment I flat: sym loss 0.019)
+  learning_rate: 1.0e-4
+  desired_kl: 0.01                 # KL-adaptive learning rate
+  min_learning_rate: 1.0e-5
+  max_learning_rate: 1.0e-3
+  clip_epsilon: 0.2
+  value_coef: 1.0
+  entropy_coef: 0.005
+  update_epochs: 5
+  num_minibatches: 4
+  max_grad_norm: 1.0
+  gamma: 0.99
+  gae_lambda: 0.95
+  reward_scale: 0.02               # ~= control dt; keeps returns O(1-10) for the critic
+  clip_value_loss: false
+
+environment:
+  action_scale: 0.25
+  command_vx_min: 0.30
+  command_vx_max: 0.45
+  obs_dim: 60
+  obs_scaling: true
+  reset_noise_scale: 0.03
+  # Periodic gait clock (1.25 Hz -> T = 0.8 s)
+  use_gait_clock: true
+  gait_frequency: 1.25
+  # Residual control on top of a FORWARD walking reference
+  use_kinematic_reference: true
+  kinematic_hip_amplitude: 0.15    # ~0.45 m/s nominal stride speed
+  kinematic_knee_amplitude: 0.50   # ~6-7 cm swing-foot clearance
+  enable_anti_idle_termination: false
+  # Reward
+  use_experiment_e_reward: true
+  target_swing_clearance: 0.06
+  ground_foot_height: 0.036
+  swing_clearance_weight: 0.15     # halved: swing_height tracking below now shapes the foot path
+  swing_fwd_weight: 0.25
+  stance_slip_weight: 0.10
+  double_support_penalty: 0.10
+  flight_penalty: 0.10
+  action_rate_weight: 0.002
+  torso_roll_weight: 0.05
+  torso_pitch_weight: 0.05
+  torso_pitch_angle_weight: 0.15
+  pitch_lean_target: 0.05          # slight forward lean
+  torso_lat_weight: 0.10
+  pelvis_height_weight: 0.20
+  alive_bonus: 0.50
+  # ---------------- Experiment G: upper body ----------------
+  kinematic_arm_amplitude: 0.25    # ~14 deg shoulder-pitch swing, opposite to the same-side leg
+  upper_body_pose_weight: 0.30     # exp(-sum w_i (q_i - q_ref_i)^2 / 0.25), waist weighted x2
+  upper_body_pose_sigma: 0.25
+  orientation_weight: 1.0          # -(|g_xy| pelvis^2 + |g_xy| torso^2)
+  # ---------------- Experiment G: gait style ----------------
+  heading_weight: 0.20             # exp(-yaw^2 / 0.05): walk straight (was drifting up to 1.2 m / 10 s)
+  heading_sigma: 0.05
+  vertical_vel_weight: 0.5         # -vz^2 (bobbing)
+  contact_schedule_weight: 0.30    # stance foot down, swing foot up in mid-swing
+  swing_height_weight: 0.30        # exp tracking of z_des = ground + 0.08 sin(pi * s)
+  swing_height_target: 0.08
+  swing_height_sigma: 0.02
+  feet_distance_weight: 2.0        # -violation of lateral spacing in [0.18, 0.32] m (no leg crossing)
+  feet_min_distance: 0.18
+  feet_max_distance: 0.32
+  leg_pose_weight: 0.5             # -(hip roll, hip yaw, ankle roll error)^2 (no splayed / twisted legs)
+  joint_vel_weight: 1.0e-4         # -sum qdot^2
+  torque_weight: 1.0e-6            # -sum tau^2
+  # ---------------- Experiment H: heading command ----------------
+  heading_command: true            # yaw-rate command slot = clip(kp * wrap(target - yaw))
+  heading_target: 0.0
+  heading_kp: 1.0
+  heading_max_wz: 0.5
+  # ---------------- Experiment I: terrain ----------------
+  terrain_category: "mixed"
+  terrain_categories: ["gentle_slopes", "rolling_hills", "rough_terrain", "steep_slopes_obstacles"]
+  terrain_config_path: "configs/terrain.yaml"
+  terrain_levels: 10
+  terrain_tile_length: 18.0
+  terrain_tile_width: 5.0          # 4 terrains x 2 seeds x 10 levels = 80 rows x 5 m, centred on y = 0
+  terrain_seed: 42
+  terrain_spawn_x: 0.5
+  terrain_spawn_x_range: 4.0       # also spawn right before the second obstacle row
+  terrain_seeds: [42, 43]
+  terrain_spawn_y_range: 1.5       # J never met an obstacle head-on at +-1.5 m
+  foot_flat_weight: 0.0            # stance feet follow the ground slope -> no gravity-flat foot penalty
+  # ---------------- Experiment J ----------------
+  progress_gate_floor: 0.3         # standing-compatible rewards x (0.3 + 0.7 * clip(vx / vx_cmd, 0, 1))
+  height_scan: true
+  # 9 x 9 scan (superset of J's 7 x 5): sees the edges of the 1.2 m wide obstacles
+  height_scan_xs: [-0.15, 0.0, 0.15, 0.30, 0.45, 0.60, 0.75, 0.95, 1.15]
+  height_scan_ys: [-0.60, -0.40, -0.20, -0.10, 0.0, 0.10, 0.20, 0.40, 0.60]
+  # ---------------- Experiment K ----------------
+  domain_rand: false
+  dr_friction: [0.6, 1.2]
+  dr_torso_mass: [-1.0, 2.0]
+  dr_gain: [0.9, 1.1]
+  dr_solref: [0.015, 0.03]         # contact stiffness: J broke when MuJoCo / JAX versions changed
+  dr_push_vel: 0.4
+  dr_push_interval: 250
+  # Obstacle-aware shaping (J tripped on step faces: feet lifted too low, see docs section 14)
+  obstacle_swing: true             # swing target rises with the step just ahead of the foot
+  stumble_weight: 1.0              # low swing foot in front of a step face
+  obstacle_heading_free: 0.785     # 45 deg (README limit) without penalty while a step is ahead
+  obstacle_ground_behind: true     # no sudden pelvis-height drop / false fall while crossing an edge

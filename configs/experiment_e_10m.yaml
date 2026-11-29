@@ -1,0 +1,67 @@
+# Experiment E (10M): Genuine Bipedal Walking with Kinematic Reference Guidance
+# 10 Million transitions on NVIDIA Tesla T4 GPU (Kaggle MJX Pipeline)
+
+training:
+  exp_name: "experiment_e_10m"
+  output_dir: "results/experiments"
+  seed: 42
+  num_envs: 256                 # High vectorization for GPU T4
+  rollout_length: 64
+  total_timesteps: 4000000      # 4 Million transitions (~244 iterations of 16,384)
+  checkpoint_interval: 20       # Checkpoint every 20 iterations
+  eval_interval: 10             # Evaluate every 10 iterations
+  eval_episodes: 5
+  eval_max_steps: 500           # 10.00 seconds @ 50 Hz
+
+model:
+  model_id: "M4"
+  encoder_architecture: "mlp"
+  embedding_dim: 64
+  share_feature_extractor: true
+  init_std: 0.35
+  obs_dim: 60                   # 58 standard features + 2D periodic gait clock [sin(2pi phi), cos(2pi phi)]
+  action_dim: 23
+  history_length: 5
+
+ppo:
+  learning_rate: 3.0e-4
+  clip_epsilon: 0.2
+  value_coef: 0.5
+  entropy_coef: 0.01
+  update_epochs: 4
+  num_minibatches: 4
+  max_grad_norm: 0.5
+  gamma: 0.99
+  gae_lambda: 0.95
+
+environment:
+  nominal_pose_mode: "bent"
+  action_scale: 0.25
+  command_vx_min: 0.30
+  command_vx_max: 0.45
+  # Periodic Gait Clock (1.25 Hz -> T = 0.8s)
+  use_gait_clock: true
+  obs_dim: 60
+  gait_frequency: 1.25
+  # Kinematic Reference Guidance (Residual Walking Control)
+  use_kinematic_reference: true
+  kinematic_hip_amplitude: 0.20 # 0.20 rad (~11.5 deg) periodic hip swing
+  kinematic_knee_amplitude: 0.30 # 0.30 rad (~17.2 deg) periodic knee flexion
+  # Anti-Idle Termination (Terminates standing still during mid-swing after step 60)
+  enable_anti_idle_termination: true
+  # Reward formulation
+  use_experiment_e_reward: true
+  target_swing_clearance: 0.06  # 6 cm clearance target
+  ground_foot_height: 0.036
+  swing_clearance_weight: 0.30  # Swing clearance reward
+  swing_fwd_weight: 0.25        # Swing forward velocity reward
+  stance_slip_weight: 0.10      # Reduced slip penalty
+  double_support_penalty: 0.10  # Reduced to avoid suicide policy
+  flight_penalty: 0.10          # Reduced to avoid suicide policy
+  action_rate_weight: 0.002
+  torso_roll_weight: 0.05
+  torso_pitch_weight: 0.05      # Penalize pitch angular velocity (anti-backward recoil)
+  torso_pitch_angle_weight: 0.15 # Penalize pitch angle error (keep upright / slight forward lean)
+  torso_lat_weight: 0.10
+  pelvis_height_weight: 0.20
+  alive_bonus: 0.50             # Positive alive bonus to ensure survival is rewarded

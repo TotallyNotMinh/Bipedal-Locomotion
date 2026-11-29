@@ -1,0 +1,7 @@
+Failed to import warp: No module named 'warp'
+Failed to import mujoco_warp: No module named 'warp'
+Checkpoint: results/experiments/experiment_i_rough_terrain/checkpoints/checkpoint_best.pkl (iter 140) | cmd 0.375 m/s | 20 s episodes
+  rough_terrain            d=0.0 | falls 0/3 | dur  20.0s | dist  3.98 m | climb -0.01 m | |yaw| 58.8 deg | reasons ['horizon_reached', 'horizon_reached', 'horizon_reached']
+  rough_terrain            d=0.5 | falls 3/3 | dur   3.9s | dist  0.06 m | climb -0.01 m | |yaw| 58.0 deg | reasons ['fall_height', 'excessive_tilt', 'fall_height']
+  rough_terrain            d=1.0 | falls 3/3 | dur   1.4s | dist  0.22 m | climb -0.04 m | |yaw| 61.1 deg | reasons ['excessive_tilt', 'fall_height', 'excessive_tilt']
+[✓] Video: results/demo/rough_terrain_terrain.mp4 (210 frames)

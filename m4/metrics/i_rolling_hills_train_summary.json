@@ -1,0 +1,179 @@
+{
+  "status": "COMPLETED",
+  "stop_reason": "wall_clock_budget",
+  "total_iterations": 182,
+  "total_transitions": 5963776,
+  "total_wall_clock_s": 3054.03,
+  "mean_fps": 1952.8,
+  "best_score_fwd_dist_m": 0.4112047743055556,
+  "best_eval": {
+    "level": 9,
+    "difficulty": 1.0,
+    "command_vx": 0.375,
+    "mean_steps": 92.875,
+    "mean_duration_s": 5.195833333333334,
+    "max_duration_s": 3.2,
+    "mean_fwd_dist_m": 0.6367041666666667,
+    "target_dist_m": 3.75,
+    "mean_fwd_vel_mps": 0.24389607707659403,
+    "mean_abs_lateral_drift_m": 0.9844946066538492,
+    "mean_abs_final_yaw_deg": 69.7994613647461,
+    "fall_count": 17,
+    "fall_rate": 0.7083333333333334,
+    "walking_success_rate": 0.25,
+    "achieved_5s_criterion": false,
+    "episodes": [
+      {
+        "episode": 1,
+        "steps": 64,
+        "duration_s": 1.28,
+        "fwd_dist_m": -0.4976,
+        "lateral_drift_m": -0.5096,
+        "final_yaw_deg": -33.87,
+        "mean_fwd_vel_mps": -0.289,
+        "term_reason": "excessive_tilt"
+      },
+      {
+        "episode": 2,
+        "steps": 90,
+        "duration_s": 1.8,
+        "fwd_dist_m": -0.6824,
+        "lateral_drift_m": -0.2219,
+        "final_yaw_deg": 100.83,
+        "mean_fwd_vel_mps": -0.2173,
+        "term_reason": "excessive_tilt"
+      },
+      {
+        "episode": 3,
+        "steps": 152,
+        "duration_s": 3.04,
+        "fwd_dist_m": 1.3408,
+        "lateral_drift_m": 0.7917,
+        "final_yaw_deg": 85.67,
+        "mean_fwd_vel_mps": 0.5688,
+        "term_reason": "fall_height"
+      },
+      {
+        "episode": 4,
+        "steps": 121,
+        "duration_s": 2.42,
+        "fwd_dist_m": 1.0391,
+        "lateral_drift_m": 0.461,
+        "final_yaw_deg": 77.61,
+        "mean_fwd_vel_mps": 0.5264,
+        "term_reason": "excessive_tilt"
+      },
+      {
+        "episode": 5,
+        "steps": 49,
+        "duration_s": 0.98,
+        "fwd_dist_m": -0.1857,
+        "lateral_drift_m": -0.5651,
+        "final_yaw_deg": -23.89,
+        "mean_fwd_vel_mps": 0.0123,
+        "term_reason": "excessive_tilt"
+      },
+      {
+        "episode": 6,
+        "steps": 48,
+        "duration_s": 0.96,
+        "fwd_dist_m": -0.667,
+        "lateral_drift_m": 0.2754,
+        "final_yaw_deg": 41.1,
+        "mean_fwd_vel_mps": -0.5516,
+        "term_reason": "excessive_tilt"
+      },
+      {
+        "episode": 7,
+        "steps": 59,
+        "duration_s": 1.18,
+        "fwd_dist_m": -0.7082,
+        "lateral_drift_m": 0.3155,
+        "final_yaw_deg": 16.79,
+        "mean_fwd_vel_mps": -0.688,
+        "term_reason": "excessive_tilt"
+      },
+      {
+        "episode": 8,
+        "steps": 160,
+        "duration_s": 3.2,
+        "fwd_dist_m": 0.4141,
+        "lateral_drift_m": 0.1778,
+        "final_yaw_deg": -23.46,
+        "mean_fwd_vel_mps": 0.1201,
+        "term_reason": "fall_height"
+      }
+    ],
+    "per_level": [
+      {
+        "level": 2,
+        "difficulty": 0.2222222222222222,
+        "command_vx": 0.375,
+        "mean_steps": 485.25,
+        "mean_duration_s": 9.705,
+        "max_duration_s": 10.0,
+        "mean_fwd_dist_m": 2.00305,
+        "target_dist_m": 3.75,
+        "mean_fwd_vel_mps": 0.33535534143447876,
+        "mean_abs_lateral_drift_m": 1.693025827407837,
+        "mean_abs_final_yaw_deg": 45.71684646606445,
+        "fall_count": 1,
+        "fall_rate": 0.125,
+        "walking_success_rate": 0.75,
+        "achieved_5s_criterion": true
+      },
+      {
+        "level": 5,
+        "difficulty": 0.5555555555555556,
+        "command_vx": 0.375,
+        "mean_steps": 201.25,
+        "mean_duration_s": 4.025,
+        "max_duration_s": 6.46,
+        "mean_fwd_dist_m": -0.09957499999999997,
+        "target_dist_m": 3.75,
+        "mean_fwd_vel_mps": 0.4611012935638428,
+        "mean_abs_lateral_drift_m": 0.8457088470458984,
+        "mean_abs_final_yaw_deg": 113.27967834472656,
+        "fall_count": 8,
+        "fall_rate": 1.0,
+        "walking_success_rate": 0.0,
+        "achieved_5s_criterion": true
+      },
+      {
+        "level": 9,
+        "difficulty": 1.0,
+        "command_vx": 0.375,
+        "mean_steps": 92.875,
+        "mean_duration_s": 1.8575,
+        "max_duration_s": 3.2,
+        "mean_fwd_dist_m": 0.006637500000000018,
+        "target_dist_m": 3.75,
+        "mean_fwd_vel_mps": -0.06476840376853943,
+        "mean_abs_lateral_drift_m": 0.4147491455078125,
+        "mean_abs_final_yaw_deg": 50.401859283447266,
+        "fall_count": 8,
+        "fall_rate": 1.0,
+        "walking_success_rate": 0.0,
+        "achieved_5s_criterion": false
+      }
+    ]
+  },
+  "best_duration_s": 5.42,
+  "achieved_5s_criterion": true,
+  "final_checkpoint": "results/experiments/experiment_i_rolling_hills/checkpoints/checkpoint_final.pkl",
+  "best_checkpoint": "results/experiments/experiment_i_rolling_hills/checkpoints/checkpoint_best.pkl",
+  "device_info": {
+    "jax_version": "0.11.1",
+    "default_backend": "gpu",
+    "num_devices": 1,
+    "devices": [
+      {
+        "id": 0,
+        "platform": "gpu",
+        "device_kind": "Tesla T4"
+      }
+    ],
+    "is_gpu": true,
+    "timestamp": "2026-11-27 19:57:05"
+  }
+}

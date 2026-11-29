@@ -1,0 +1,17 @@
+{
+  "id": "minhtom/unitree-g1-m4-experiment-j-eval",
+  "title": "Unitree G1 M4 Experiment J Eval",
+  "code_file": "experiment_j_eval_kaggle.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [],
+  "kernel_sources": [
+    "minhtom/unitree-g1-m4-experiment-j-all-terrains"
+  ],
+  "competition_sources": [],
+  "model_sources": []
+}

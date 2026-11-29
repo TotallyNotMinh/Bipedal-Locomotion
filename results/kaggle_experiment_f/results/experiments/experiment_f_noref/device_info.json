@@ -1,0 +1,14 @@
+{
+  "jax_version": "0.11.1",
+  "default_backend": "gpu",
+  "num_devices": 1,
+  "devices": [
+    {
+      "id": 0,
+      "platform": "gpu",
+      "device_kind": "Tesla T4"
+    }
+  ],
+  "is_gpu": true,
+  "timestamp": "2026-11-25 02:55:23"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "minhtom/unitree-g1-m4-experiment-k-robust",
+  "title": "Unitree G1 M4 Experiment K Robust",
+  "code_file": "experiment_k_kaggle.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "keywords": [
+    "gpu",
+    "reinforcement-learning",
+    "robotics"
+  ],
+  "dataset_sources": [],
+  "kernel_sources": [
+    "minhtom/unitree-g1-m4-experiment-j-all-terrains"
+  ],
+  "competition_sources": [],
+  "model_sources": []
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "checkpoint": "/kaggle/working/m4/warm_start/experiment_g_style_s1_best.pkl",
+    "step_left_m": 0.12045573054464853,
+    "step_right_m": 0.21596897680466987,
+    "step_asymmetry_pct": 56.08900075125012,
+    "swing_apex_left_m": 0.05105413267622632,
+    "swing_apex_right_m": 0.06207058451415185,
+    "mean_pelvis_roll_deg": -1.1373606623355843,
+    "distance_m": 4.269739860231335
+  },
+  {
+    "checkpoint": "results/experiments/experiment_i_flat_gait/checkpoints/checkpoint_best.pkl",
+    "step_left_m": 0.2227670189495955,
+    "step_right_m": 0.15212624084417725,
+    "step_asymmetry_pct": 37.685808565498064,
+    "swing_apex_left_m": 0.06039533256359033,
+    "swing_apex_right_m": 0.06214490232919035,
+    "mean_pelvis_roll_deg": -0.06916420528687284,
+    "distance_m": 4.861515308205677
+  },
+  {
+    "checkpoint": "results/experiments/experiment_i_flat_gait/checkpoints/checkpoint_final.pkl",
+    "step_left_m": 0.210649823879279,
+    "step_right_m": 0.1590018792045582,
+    "step_asymmetry_pct": 27.944112927842802,
+    "swing_apex_left_m": 0.06059242739958392,
+    "swing_apex_right_m": 0.061713561978839475,
+    "mean_pelvis_roll_deg": -0.013443398652153903,
+    "distance_m": 4.786666136577528
+  }
+]

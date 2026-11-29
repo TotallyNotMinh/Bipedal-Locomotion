@@ -14,3 +14,9 @@ results/
 .vscode/
 .idea/
 .DS_Store
+
+# Generated terrain scenes
+assets/unitree_g1/_terrain_*.xml
+
+# Local environment
+.venv/

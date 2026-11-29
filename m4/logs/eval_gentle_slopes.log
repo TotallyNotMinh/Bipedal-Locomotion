@@ -1,0 +1,7 @@
+Failed to import warp: No module named 'warp'
+Failed to import mujoco_warp: No module named 'warp'
+Checkpoint: results/experiments/experiment_i_gentle_slopes/checkpoints/checkpoint_best.pkl (iter 20) | cmd 0.375 m/s | 20 s episodes
+  gentle_slopes            d=0.0 | falls 0/3 | dur  20.0s | dist  3.25 m | climb +0.13 m | |yaw| 16.3 deg | reasons ['horizon_reached', 'horizon_reached', 'horizon_reached']
+  gentle_slopes            d=0.5 | falls 3/3 | dur   4.3s | dist -0.66 m | climb -0.07 m | |yaw| 79.6 deg | reasons ['excessive_tilt', 'excessive_tilt', 'excessive_tilt']
+  gentle_slopes            d=1.0 | falls 3/3 | dur   2.1s | dist -0.85 m | climb -0.15 m | |yaw| 64.7 deg | reasons ['excessive_tilt', 'excessive_tilt', 'excessive_tilt']
+[✓] Video: results/demo/gentle_slopes_terrain.mp4 (156 frames)

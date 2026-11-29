@@ -1,0 +1,32 @@
+Failed to import warp: No module named 'warp'
+Failed to import mujoco_warp: No module named 'warp'
+== /kaggle/working/m4/warm_start/experiment_g_style_s1_best.pkl
+  step length  L 0.120 m (n=11)   R 0.216 m (n=12)   asym 56%
+  swing apex   L 0.051 m   R 0.062 m   | mean pelvis roll -1.14 deg
+  hip_pitch   L mean -0.066 range 0.308 | R mean -0.134 range 0.399
+  hip_roll    L mean +0.040 range 0.119 | R mean +0.019 range 0.112
+  hip_yaw     L mean +0.011 range 0.082 | R mean -0.047 range 0.082
+  knee        L mean +0.473 range 0.492 | R mean +0.439 range 0.605
+  ankle_pitch L mean -0.330 range 0.290 | R mean -0.249 range 0.335
+  ankle_roll  L mean -0.005 range 0.047 | R mean -0.024 range 0.118
+  |residual action| legs  L 0.163  R 0.180
+== results/experiments/experiment_i_flat_gait/checkpoints/checkpoint_best.pkl
+  step length  L 0.223 m (n=12)   R 0.152 m (n=12)   asym 38%
+  swing apex   L 0.060 m   R 0.062 m   | mean pelvis roll -0.07 deg
+  hip_pitch   L mean -0.152 range 0.380 | R mean -0.131 range 0.384
+  hip_roll    L mean -0.004 range 0.093 | R mean -0.001 range 0.100
+  hip_yaw     L mean +0.022 range 0.070 | R mean -0.018 range 0.068
+  knee        L mean +0.463 range 0.601 | R mean +0.451 range 0.600
+  ankle_pitch L mean -0.139 range 0.279 | R mean -0.153 range 0.265
+  ankle_roll  L mean +0.004 range 0.041 | R mean -0.004 range 0.037
+  |residual action| legs  L 0.222  R 0.208
+== results/experiments/experiment_i_flat_gait/checkpoints/checkpoint_final.pkl
+  step length  L 0.211 m (n=12)   R 0.159 m (n=12)   asym 28%
+  swing apex   L 0.061 m   R 0.062 m   | mean pelvis roll -0.01 deg
+  hip_pitch   L mean -0.148 range 0.369 | R mean -0.136 range 0.371
+  hip_roll    L mean -0.001 range 0.087 | R mean +0.001 range 0.096
+  hip_yaw     L mean +0.020 range 0.072 | R mean -0.020 range 0.065
+  knee        L mean +0.469 range 0.600 | R mean +0.454 range 0.607
+  ankle_pitch L mean -0.137 range 0.260 | R mean -0.148 range 0.257
+  ankle_roll  L mean +0.005 range 0.042 | R mean -0.005 range 0.042
+  |residual action| legs  L 0.223  R 0.209

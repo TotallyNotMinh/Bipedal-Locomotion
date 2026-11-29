@@ -1,0 +1,7 @@
+Failed to import warp: No module named 'warp'
+Failed to import mujoco_warp: No module named 'warp'
+Checkpoint: results/experiments/experiment_j_all_terrains_blind/checkpoints/checkpoint_best.pkl (iter 1325) | cmd 0.375 m/s | 20 s episodes
+  steep_slopes_obstacles   d=0.0 | falls 0/3 | dur  20.0s | dist  9.88 m | climb +1.34 m | |yaw|  5.2 deg | reasons ['horizon_reached', 'horizon_reached', 'horizon_reached']
+  steep_slopes_obstacles   d=0.5 | falls 1/3 | dur  19.7s | dist  9.08 m | climb +2.55 m | |yaw|  3.3 deg | reasons ['fall_height', 'horizon_reached', 'horizon_reached']
+  steep_slopes_obstacles   d=1.0 | falls 3/3 | dur   6.8s | dist  2.25 m | climb +0.92 m | |yaw| 38.5 deg | reasons ['fall_height', 'excessive_tilt', 'fall_height']
+[✓] Video: results/demo/experiment_j_all_terrains_blind_steep_slopes_obstacles.mp4 (576 frames)

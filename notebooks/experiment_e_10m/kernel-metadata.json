@@ -1,0 +1,22 @@
+{
+  "id": "minhtom/unitree-g1-m4-experiment-e-10m-locomotion",
+  "title": "Unitree G1 M4 Experiment E 10M Locomotion",
+  "code_file": "experiment_e_10m_kaggle.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "keywords": [
+    "gpu",
+    "reinforcement-learning",
+    "robotics"
+  ],
+  "dataset_sources": [
+    "minhtom/m4-locomotion-bundle"
+  ],
+  "kernel_sources": [],
+  "competition_sources": [],
+  "model_sources": []
+}

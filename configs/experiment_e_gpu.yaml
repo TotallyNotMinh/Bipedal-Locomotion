@@ -1,0 +1,57 @@
+# Experiment E Configuration: Genuine Alternating Bipedal Walking (Flat Terrain)
+# Objective: Learn genuine alternating bipedal walking gait with swing foot clearance and forward placement
+
+training:
+  exp_name: "experiment_e_gpu"
+  output_dir: "results/experiments"
+  seed: 42
+  num_envs: 64
+  rollout_length: 64
+  total_timesteps: 131072       # 32 iterations of 4,096 transitions = 131,072 transitions
+  checkpoint_interval: 8
+  eval_interval: 4
+  eval_episodes: 5
+  eval_max_steps: 500           # 500 steps @ 50 Hz = 10.00 seconds (evaluation horizon >= 10s)
+
+model:
+  model_id: "M4"
+  encoder_architecture: "mlp"
+  embedding_dim: 64
+  share_feature_extractor: true
+  init_std: 0.35
+  obs_dim: 60                   # 58 standard features + 2D periodic gait clock [sin(2pi phi), cos(2pi phi)]
+  action_dim: 23
+  history_length: 5
+
+ppo:
+  learning_rate: 3.0e-4
+  clip_epsilon: 0.2
+  value_coef: 0.5
+  entropy_coef: 0.01
+  update_epochs: 4
+  num_minibatches: 4
+  max_grad_norm: 0.5
+  gamma: 0.99
+  gae_lambda: 0.95
+
+environment:
+  nominal_pose_mode: "bent"
+  action_scale: 0.25
+  command_vx_min: 0.25
+  command_vx_max: 0.35
+  # Experiment E: Periodic Gait Clock and Alternating Stepping Formulation
+  use_gait_clock: true
+  obs_dim: 60
+  gait_frequency: 1.25          # 1.25 Hz -> T = 0.8s stride period (40 steps @ 50 Hz)
+  use_experiment_e_reward: true
+  target_swing_clearance: 0.06  # 6 cm clearance target
+  ground_foot_height: 0.036     # Calibrated resting foot sole height
+  swing_clearance_weight: 0.25  # Rewards elevating the designated swing foot
+  swing_fwd_weight: 0.20        # Rewards forward velocity of the designated swing foot
+  stance_slip_weight: 0.20      # Penalizes horizontal dragging of the designated stance foot
+  double_support_penalty: 0.30  # Penalizes grounding both feet during mid-swing
+  flight_penalty: 0.40          # Penalizes jumping / having both feet airborne
+  action_rate_weight: 0.002     # Smoothness regularization
+  torso_roll_weight: 0.05       # Lateral angular stability
+  torso_lat_weight: 0.10        # Lateral drift penalty
+  pelvis_height_weight: 0.20    # Stance height maintenance (prevents lunging/collapsing)
