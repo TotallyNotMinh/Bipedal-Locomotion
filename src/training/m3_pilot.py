@@ -28,6 +28,7 @@ from mujoco_playground._src.locomotion.g1 import g1_constants
 from src.training.m3_env import HistoryJoystick
 from src.training.walking_metrics import walking_pass
 from src.training.m3_scene import write_scene
+from src.training.segments import apply_ppo_profile, check_compatible, latest_checkpoint
 
 TASK = "G1JoystickFlatTerrain"
 EVAL_SEEDS = tuple(range(10_000, 10_010))
@@ -72,6 +73,8 @@ def evaluate(env, policy, horizon, *, forward_command=None):
     if forward_command is not None:
         command = jp.array([forward_command, 0., 0.], dtype=jp.float32)
         contact_sensor = env.mj_model.sensor_adr[env._right_foot_left_foot_found_sensor]
+        shin_sensors = [env.mj_model.sensor_adr[getattr(env, name)] for name in (
+            "_left_foot_right_shin_found_sensor", "_right_foot_left_shin_found_sensor")]
 
         with_command = jax.jit(partial(env.with_command, command=command))
 
@@ -109,6 +112,17 @@ def evaluate(env, policy, horizon, *, forward_command=None):
         if forward_command is not None:
             episode.update(mean_forward_mps=forward_speed / length,
                            foot_to_foot_contact=bool(state.data.sensordata[contact_sensor] > 0))
+            reasons = []
+            if episode["fall"]:
+                if float(env.get_gravity(state.data, "torso")[2]) < 0:
+                    reasons.append("torso inversion")
+                if episode["foot_to_foot_contact"]:
+                    reasons.append("foot contact")
+                if any(float(state.data.sensordata[index]) > 0 for index in shin_sensors):
+                    reasons.append("foot/shin contact")
+                if not reasons:
+                    reasons.append("other termination")
+            episode["termination"] = reasons or ["horizon"]
             episode["walking_pass"] = walking_pass(length == horizon and not episode["fall"], error / length)
         results.append(episode)
     return dict(episodes=results, means={k: float(np.mean([r[k] for r in results]))
@@ -231,28 +245,31 @@ def run(args):
         raise ValueError("Simulator observation shape disagrees with the configured actor width")
 
     ppo = locomotion_params.brax_ppo_config(TASK).to_dict()
-    ppo["learning_rate"] = 0.0001
+    profile = getattr(args, "ppo_profile", "legacy")
+    apply_ppo_profile(ppo, profile, nenv)
     network = ppo.pop("network_factory")
     unit = nenv * ppo["unroll_length"] * ppo["action_repeat"]
     default_updates = 2 if args.smoke else (50 if args.diagnose_ppo else 10)
     budget = args.num_timesteps or default_updates * unit
     if budget % unit:
         raise ValueError(f"--num-timesteps must be a multiple of {unit} for an exact pilot budget")
-    ppo.update(num_envs=nenv, batch_size=nenv, num_minibatches=1, num_updates_per_batch=1,
-               num_timesteps=budget, num_evals=1, num_eval_envs=nenv, num_resets_per_eval=0,
+    ppo.update(num_envs=nenv,
+               num_timesteps=budget, num_evals=1,
+               num_eval_envs=1 if getattr(args, "benchmark", False) else nenv,
+               num_resets_per_eval=0,
                run_evals=False)
     if args.diagnose_ppo:
         # Brax calls progress_fn with a device-averaged result at each epoch boundary.
         ppo["num_evals"] = budget // unit + 1
     settings = dict(model=args.model, architecture=("PPO MLP with current observation" if args.model == "M1"
                                                  else "PPO MLP with observation–action history stacking"),
-        task=TASK, seed=args.seed, actor_fields=[
+        task=TASK, seed=args.seed, ppo_profile=profile, actor_fields=[
         "pelvis gyro", "projected gravity", "velocity command", "joint offsets", "joint velocities"],
         observation_width=width, actions=env.action_size, actor_width=actor_width,
         history_length=args.history_len, terrain_sha256=sha256(contents).hexdigest(),
         terrain=category, difficulty=difficulty, ppo=ppo, network=network,
         warp_contact_capacity=env_cfg.naconmax,
-        packages={name: version(name) for name in ("jax", "brax", "mujoco")},
+        packages={name: version(name) for name in ("jax", "brax", "mujoco", "playground")},
         control_dt=env.dt, physics_dt=env.sim_dt, simulator_backend=env_cfg.impl,
         observation_shapes=observation_shapes, optimizer_updates=budget // unit,
         terrain_config=str(terrain_path.resolve()), output_dir=str(out),
@@ -260,7 +277,7 @@ def run(args):
     if args.diagnose_ppo:
         settings["ppo_diagnostic"] = dict(
             action_limit_threshold=ACTION_LIMIT_THRESHOLD,
-            kl="Rollout distribution vs. pre-SGD distribution with updated normalization",
+            kl="Mean rollout-to-current distribution KL across minibatches and PPO passes",
         )
     if args.actor_velocity:
         settings["actor_velocity"] = True
@@ -272,6 +289,14 @@ def run(args):
             "velocity command", "noisy joint offsets", "noisy joint velocities",
             "previous action", "gait phase cosine and sine",
         ]
+    restore_run = Path(args.restore_run).resolve() if getattr(args, "restore_run", None) else None
+    if restore_run:
+        previous = json.loads((restore_run / "settings.json").read_text())
+        check_compatible(previous, settings)
+        if not json.loads((restore_run / "reload.json").read_text()).get("action_verified"):
+            raise ValueError("Previous checkpoint has no verified reload action")
+        checkpoint_path = latest_checkpoint(restore_run)
+        settings["restored_from"] = str(checkpoint_path)
     print(f"Resolved {args.model} run configuration", flush=True)
     print(json.dumps(settings, indent=2, allow_nan=False), flush=True)
     save_json(out / "settings.json", settings)
@@ -300,6 +325,11 @@ def run(args):
         policy = make_policy(params, deterministic=True)
         if int(steps) == 0:
             initial_actor = [np.array(x) for x in leaves]
+            if restore_run:
+                with np.load(restore_run / "reload_probe.npz") as probe:
+                    prior_obs = {key: probe[key] for key in probe.files if key != "expected_action"}
+                    restored_action, _ = policy(prior_obs, jax.random.PRNGKey(0))
+                    check_probe_action(restored_action, probe["expected_action"])
             label = "initial"
         else:
             if int(steps) != budget:
@@ -311,7 +341,8 @@ def run(args):
             action, _ = policy(sample.obs, jax.random.PRNGKey(0))
             np.savez(out / "reload_probe.npz", expected_action=action, **sample.obs)
             label = "trained"
-        save_json(out / f"{label}_evaluation.json", evaluate(env, policy, ppo["episode_length"]))
+        if not getattr(args, "benchmark", False):
+            save_json(out / f"{label}_evaluation.json", evaluate(env, policy, ppo["episode_length"]))
         if args.fixed_command_eval:
             filename = "fixed_command_evaluation.json" if label == "trained" else "initial_fixed_command_evaluation.json"
             save_json(out / filename, fixed_commands(policy))
@@ -323,15 +354,15 @@ def run(args):
         if int(steps) != diagnostic_step + unit:
             raise ValueError(f"Expected PPO diagnostics at step {diagnostic_step + unit}, got {steps}")
         diagnostic_step = int(steps)
-        # One minibatch and one SGD pass. The loss compares policies with the
-        # same weights, before and after Brax updates the observation statistics.
+        # Brax reports mean loss KL across all minibatches and PPO passes.
         row = dict(environment_steps=diagnostic_step, optimizer_update=diagnostic_step // unit,
-                   pre_sgd_kl=float(metrics["training/kl_mean"]),
+                   ppo_kl_mean=float(metrics["training/kl_mean"]),
+                   steps_per_second=float(metrics["training/sps"]),
                    action_near_limit_fraction=float(metrics["training/action_near_limit"]),
                    any_action_near_limit_fraction=float(metrics["training/any_action_near_limit"]))
         with (out / "ppo_diagnostic.jsonl").open("a") as log:
             log.write(json.dumps(row, allow_nan=False) + "\n")
-        print(f'Update {row["optimizer_update"]}: pre-SGD KL {row["pre_sgd_kl"]:.4g}, '
+        print(f'Update {row["optimizer_update"]}: PPO KL {row["ppo_kl_mean"]:.4g}, '
               f'actions near limits {row["action_near_limit_fraction"]:.1%}', flush=True)
 
     def record(done, totals, falls):
@@ -348,6 +379,8 @@ def run(args):
     start = time.monotonic()
     network_factory = partial(networks.make_ppo_networks, **network)
     train_options = dict(save_checkpoint_path=str(out / "checkpoints"), policy_params_fn=snapshot)
+    if restore_run:
+        train_options["restore_checkpoint_path"] = str(checkpoint_path)
     loss_hook = nullcontext()
     def diagnostic_snapshot(steps, make_policy, params):
         steps = int(steps)
@@ -363,6 +396,8 @@ def run(args):
                                  with_action_metrics(train.ppo_losses.compute_ppo_loss))
         train_options = dict(progress_fn=progress,
                              policy_params_fn=diagnostic_snapshot)
+        if restore_run:
+            train_options["restore_checkpoint_path"] = str(checkpoint_path)
     with loss_hook:
         make_policy, params, metrics = train.train(
             environment=env, seed=args.seed, **ppo, network_factory=network_factory,

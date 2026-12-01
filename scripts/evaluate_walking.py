@@ -40,7 +40,9 @@ def load_env(run, settings):
     config.naconmax = settings["warp_contact_capacity"]
     config.push_config.enable = False
     scene = ET.parse(run / "terrain/g1.xml")
-    scene.find(".//hfield[@name='training_surface']").set("file", str(run / "terrain/terrain.bin"))
+    field = scene.find(".//hfield[@name='training_surface']")
+    if field is not None:
+        field.set("file", str(run / "terrain/terrain.bin"))
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "g1.xml"
         scene.write(path)
@@ -111,7 +113,8 @@ def benchmark(run, output, final=False):
     with (output / "traces.csv").open("w") as stream:
         trace = csv.writer(stream)
         trace.writerow(["scenario","policy","seed","step","target_vx","target_vy","vx","vy",
-                        "gravity_x","gravity_y","gravity_z","foot_contact","left_foot_shin","right_foot_shin","done"])
+                        "gravity_x","gravity_y","gravity_z","foot_contact","left_foot_shin","right_foot_shin",
+                        "reward","done"])
         for scenario in scenarios:
             disturbed = scenario not in ("stand", "forward")
             post_step = step
@@ -137,7 +140,8 @@ def benchmark(run, output, final=False):
                             state = state.replace(data=state.data.replace(qvel=qvel))
                         state = (post_step if t >= event_step else step)(state, action)
                         vx, vy, gx, gy, gz, feet, ls, rs, done = map(float, readings(state))
-                        trace.writerow([scenario,controller,seed,t+1,target,0.,vx,vy,gx,gy,gz,feet,ls,rs,done])
+                        trace.writerow([scenario,controller,seed,t+1,target,0.,vx,vy,gx,gy,gz,feet,ls,rs,
+                                        float(state.reward),done])
                         errors.append(np.hypot(vx-target, vy))
                         if done:
                             break

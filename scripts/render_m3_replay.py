@@ -116,7 +116,9 @@ def main():
     config.naconmax = settings["warp_contact_capacity"]
     terrain = run / "terrain"
     scene = ET.parse(terrain / "g1.xml")
-    scene.find(".//hfield[@name='training_surface']").set("file", str(terrain / "terrain.bin"))
+    field = scene.find(".//hfield[@name='training_surface']")
+    if field is not None:
+        field.set("file", str(terrain / "terrain.bin"))
     with tempfile.TemporaryDirectory(dir=run) as temp:
         local_scene = Path(temp) / "g1.xml"
         scene.write(local_scene)

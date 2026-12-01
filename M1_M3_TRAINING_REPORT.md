@@ -1,6 +1,6 @@
 # M1 and M3 Training Report
 
-The 1.6 million-step Kaggle runs produced working checkpoints for both models. The updated M1 run had much lower mean KL, and a matched 160,000-step test found that adding measured velocity reduced tracking error slightly. Both 160,000-step policies still ended every stand-still and forward trial early. The next experiment is an M1 control using the upstream Playground G1 actor observation on the same terrain and PPO setup.
+The 1.6 million-step Kaggle runs produced working checkpoints for M1 and M3. The three matched 160,000-step M1 pilots all fell in about one second. The 103-input Playground G1 actor had fewer foot-to-foot terminations and slightly lower forward tracking error than the 67-input control. It still ended every trial early. The next M1 experiment collects more transitions per PPO update on the same flat terrain.
 
 ## Work completed
 
@@ -53,39 +53,53 @@ Keep `ppo_diagnostic.jsonl`, `trained_evaluation.json`, `training.json`, and the
 | What you see | What to do |
 | --- | --- |
 | M1 stays upright longer and tracks the commands better | Run matched longer M1 trials and check whether the improvement holds across training seeds. |
-| Pre-SGD KL drops but walking stays near one second | Test the upstream G1 actor inputs as a control on the same flat terrain. If that also fails, test a larger rollout batch in a separate M1 run. |
+| Pre-SGD KL drops but walking stays near one second | Compare the saved M1 observation runs and test a larger rollout batch on the same flat terrain. |
 | The short run looks healthy but the 1.6M run fails | Keep logging throughout a longer matched run. Check when KL and near-limit actions rise relative to episode length. |
 
-## M1 velocity observation results
+## M1 observation results
 
-The 67-input control and the 69-input velocity variant each trained for 160,000 steps on two T4s with eight environments, seed 42, and matching PPO settings. The heightfields were identical. Each trained policy ended all ten episodes early in both fixed-command scenarios. [67-input results](results/m1_160k_control/fixed_command_evaluation.json) · [69-input results](results/m1_160k_velocity_obs/fixed_command_evaluation.json)
+The 67-input control, 69-input velocity variant, and 103-input Playground variant each trained for 160,000 steps on two T4s with eight environments, seed 42, and matching PPO settings. The runs used identical heightfields and the same critic inputs. Each trained policy ended all ten episodes early in both fixed-command scenarios. The 103-input checkpoint reproduced its saved action on local reload with maximum absolute error of `5.03e-8`. [67-input results](results/m1_160k_control/fixed_command_evaluation.json) · [69-input results](results/m1_160k_velocity_obs/fixed_command_evaluation.json) · [103-input results](results/m1_160k_upstream_obs/fixed_command_evaluation.json)
 
 | Actor | Target forward speed | Mean actual forward speed | Mean duration | Mean planar tracking error | Foot-to-foot terminations |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 67 inputs | 0.00 m/s | 0.520 m/s | 1.052 s | 1.021 m/s | 6/10 |
 | 69 inputs | 0.00 m/s | 0.529 m/s | 1.026 s | 0.972 m/s | 10/10 |
+| 103 inputs | 0.00 m/s | 0.557 m/s | 1.050 s | 1.012 m/s | 4/10 |
 | 67 inputs | 0.50 m/s | 0.507 m/s | 1.052 s | 0.865 m/s | 7/10 |
 | 69 inputs | 0.50 m/s | 0.543 m/s | 1.032 s | 0.827 m/s | 10/10 |
+| 103 inputs | 0.50 m/s | 0.527 m/s | 1.034 s | 0.824 m/s | 6/10 |
 
-The velocity variant slightly lowered the mean planar tracking error in both scenarios. It also ended slightly sooner, with more foot-to-foot terminations. The forward-speed averages near the walking target were measured over episodes lasting about one second. Both policies still moved forward at about 0.52 m/s when told to stand still.
+The 103-input policy had the fewest foot-to-foot terminations. Its longest trial lasted 1.56 s. It averaged 0.557 m/s forward when told to stand and 0.527 m/s when told to walk, so the near-target walking average is weak evidence of command tracking. Its mean duration on sampled joystick commands fell from 1.108 s before training to 1.038 s after training. [Initial joystick evaluation](results/m1_160k_upstream_obs/initial_evaluation.json) · [Trained joystick evaluation](results/m1_160k_upstream_obs/trained_evaluation.json)
 
-Both runs logged 1,000 PPO updates. Pre-SGD KL started at 26.68 for the 67-input control and 25.40 for the 69-input variant. From update 11 onward, it stayed below 0.0012 in both runs. The startup shift is visible in both traces while the short-run walking failure persists. [67-input PPO trace](results/m1_160k_control/ppo_diagnostic.jsonl) · [69-input PPO trace](results/m1_160k_velocity_obs/ppo_diagnostic.jsonl)
+On local replay using the same ten seeds and saved terrain, torso inversion occurred at termination in six standing trials and five forward trials. One standing trial also had foot-to-foot contact. With zero actions, which hold the robot's default joint targets, the same simulations averaged about 0.53 m/s forward and still ended after about 1.07 s under either command. That comparison shows that the robot can drift at about the target walking speed during a fall. The local replay used an RTX 2050 and JAX 0.12.1.
+
+Each run logged 1,000 PPO updates. Pre-SGD KL started at 26.68 for the 67-input control, 25.40 for the 69-input variant, and 13.32 for the 103-input variant. From update 11 onward, it stayed below 0.0016 in all three runs and ended near 0.00029. [67-input PPO trace](results/m1_160k_control/ppo_diagnostic.jsonl) · [69-input PPO trace](results/m1_160k_velocity_obs/ppo_diagnostic.jsonl) · [103-input PPO trace](results/m1_160k_upstream_obs/ppo_diagnostic.jsonl)
 
 ## Next M1 experiment and M3 validation
 
-Run the M1 notebook with `experiment = "upstream"` on Kaggle GPU T4 x2. Attach the saved `m1_160k_control` to reuse it. The notebook trains for 160,000 steps and saves the new run to `results/m1_160k_upstream_obs`. This variant uses the 103-input standard Playground G1 actor observation, including body velocity, previous action, and gait phase. It keeps the terrain, reward, command distribution, critic, PPO settings, seed, and eight environments matched to the control. Compare both fixed-command tests for longer episodes, fewer foot collisions, and measured speeds closer to the stand and walk targets. [M1 notebook](kaggle/m1-baseline.ipynb) · [Playground G1 joystick source](https://github.com/google-deepmind/mujoco_playground/blob/0ce4c2b9589101d239cc833c92dd5f7c8da67b9e/rss2025/mujoco_playground/_src/locomotion/g1/joystick.py)
-
-A practical proposed walking gate is **at least 8 of 10 validation episodes surviving the 20 s horizon**, with measured velocity close to each target. Reserve separate scenarios for final reporting.
-
-Once M1 passes that gate, train **M3 with `--history-len 5`** using the same actor observation fields, PPO settings, normalization order, terrain, step budget, and diagnostic flag. Train the matched policies from fresh initialization. Use `--actor-velocity` for a matched 69-input M1 or `--actor-upstream` for a matched 103-input M1. The command below matches the 160,000-step upstream pilot.
+On Kaggle **GPU T4 x2**, open the M1 notebook with `experiment = "upstream"` and run through **Set up the training environment**. Run this command in a new cell using the same runtime as the saved M1 pilot. With 64 environments and a 20-step rollout, PPO sees 1,280 transitions per update, compared with 160 in the eight-environment pilot. The 1,280,000-step budget holds the number of updates at 1,000. Keep the actor, learning rate, terrain, command distribution, and seed from the 103-input pilot. [M1 notebook](kaggle/m1-baseline.ipynb)
 
 ```python
 subprocess.run([
     training_python, "-u", "scripts/train_kaggle.py",
-    "--model", "M3", "--history-len", "5", "--num-envs", "8",
-    "--seed", "42", "--num-timesteps", "160000",
+    "--model", "M1", "--num-envs", "64",
+    "--seed", "42", "--num-timesteps", "1280000",
     "--actor-upstream", "--diagnose-ppo", "--fixed-command-eval",
-    "--output-dir", "results/m3_160k_upstream_obs_k5",
+    "--output-dir", "results/m1_1280k_upstream_obs_env64",
+], cwd=repo, env=env, check=True)
+```
+
+Compare duration, completion, measured speed, and planar tracking error in `fixed_command_evaluation.json`. If the run improves, an eight-environment run at the same 1,280,000 steps can help assess how much of the difference comes from the extra experience. The walking gate is **at least 8 of 10 validation episodes surviving the 20 s horizon** in each scenario, with measured velocity close to its target. Reserve separate scenarios for final reporting.
+
+Once M1 passes that gate, train **M3 with `--history-len 5`** using the same actor observation fields, PPO settings, normalization order, terrain, step budget, and diagnostic flag. Train the matched policies from fresh initialization. The command below applies if the 64-environment M1 run passes.
+
+```python
+subprocess.run([
+    training_python, "-u", "scripts/train_kaggle.py",
+    "--model", "M3", "--history-len", "5", "--num-envs", "64",
+    "--seed", "42", "--num-timesteps", "1280000",
+    "--actor-upstream", "--diagnose-ppo", "--fixed-command-eval",
+    "--output-dir", "results/m3_1280k_upstream_obs_env64_k5",
 ], cwd=repo, env=env, check=True)
 ```
 

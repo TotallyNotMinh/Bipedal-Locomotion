@@ -2,6 +2,10 @@
 
 This guide explains how to train and evaluate the Unitree G1 adaptive locomotion policy on **Kaggle Notebooks with Dual T4 GPUs (2 × 16GB VRAM)**.
 
+For the approved saved-segment M1 walking baseline and matched M3 study, use
+[KAGGLE_SEGMENTS.md](KAGGLE_SEGMENTS.md). The experiments below document the
+earlier pilot workflow.
+
 ---
 
 ## 1. Kaggle Notebook Settings
