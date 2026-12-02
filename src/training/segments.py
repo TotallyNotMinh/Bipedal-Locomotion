@@ -1,5 +1,6 @@
 """Configuration and progress checks for saved Kaggle PPO segments."""
 
+import json
 import math
 from pathlib import Path
 
@@ -47,6 +48,10 @@ def apply_ppo_profile(ppo, name, num_envs):
 
 def check_compatible(previous, current):
     """Reject a policy whose simulator, observation, network or PPO differs."""
+    # Saved settings have passed through JSON, which turns shape and network
+    # tuples into lists. Compare the same serialized representation on both sides.
+    previous = json.loads(json.dumps(previous, allow_nan=False))
+    current = json.loads(json.dumps(current, allow_nan=False))
     different = [key for key in COMPATIBLE_SETTINGS
                  if previous.get(key) != current.get(key)]
     different.extend(f"ppo.{key}" for key in COMPATIBLE_PPO

@@ -33,6 +33,20 @@ def test_checkpoint_compatibility_rejects_observation_and_ppo_changes():
         check_compatible(previous, current)
 
 
+def test_checkpoint_compatibility_accepts_json_roundtrip_of_shapes_and_network():
+    previous = {key: None for key in COMPATIBLE_SETTINGS}
+    previous["network"] = {"policy_hidden_layer_sizes": [512, 256]}
+    previous["observation_shapes"] = {"state": [128]}
+    previous["ppo"] = {key: None for key in COMPATIBLE_PPO}
+    current = json.loads(json.dumps(previous))
+    current["network"]["policy_hidden_layer_sizes"] = (512, 256)
+    current["observation_shapes"]["state"] = (128,)
+    check_compatible(previous, current)
+    current["observation_shapes"]["state"] = (129,)
+    with pytest.raises(ValueError, match="observation_shapes"):
+        check_compatible(previous, current)
+
+
 def test_two_segments_without_survival_gain_stop():
     def summary(duration):
         return {key: {"mean_duration_s": duration} for key in ("0.0", "0.5")}
