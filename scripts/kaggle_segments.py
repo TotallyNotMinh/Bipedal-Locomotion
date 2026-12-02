@@ -94,20 +94,6 @@ def validate_previous(previous_run, model, version, seed, num_envs, profile):
 
 def segment(args):
     require_dual_t4()
-    audit = read(args.audit_report)
-    if not audit.get("passed") or audit.get("task") != "G1JoystickFlatTerrain":
-        raise ValueError("Flat task audit must pass before training")
-    benchmark_result = read(args.benchmark_manifest)
-    num_envs = benchmark_result["selected_num_envs"]
-    profile = benchmark_result["selected_profile"]
-    if num_envs not in BENCHMARK_ENVS or profile != "controlled":
-        raise ValueError("Complete the controlled PPO benchmark before training")
-    selected = [trial for trial in benchmark_result["trials"]
-                if trial["profile"] == profile and trial["num_envs"] == num_envs]
-    if (len(selected) != 1 or not selected[0]["completed"] or
-        not selected[0]["checkpoint_verified"] or
-        not math.isfinite(selected[0]["steps_per_second"])):
-        raise ValueError("Selected PPO benchmark has no verified finite result")
     if args.version < 1:
         raise ValueError("Version must be positive")
     output = Path(args.output_dir).resolve()
@@ -116,7 +102,36 @@ def segment(args):
     previous_run = Path(args.previous_run).resolve() if args.previous_run else None
     if (args.version == 1) == bool(previous_run):
         raise ValueError("Version 1 starts fresh; later versions require --previous-run")
-    previous = validate_previous(previous_run, args.model, args.version, args.seed, num_envs, profile) if previous_run else None
+    if previous_run:
+        prior = read(previous_run / "manifest.json")
+        num_envs, profile = prior["num_envs"], prior["ppo_profile"]
+        if (num_envs not in BENCHMARK_ENVS or profile != "controlled" or
+            not prior.get("flat_audit") or not prior.get("benchmark_manifest") or
+            prior.get("settings", {}).get("ppo", {}).get("num_envs") != num_envs):
+            raise ValueError("Previous segment lacks a verified flat audit or controlled PPO configuration")
+        previous = validate_previous(previous_run, args.model, args.version, args.seed, num_envs, profile)
+        audit_source = prior["flat_audit"]
+        benchmark_source = prior["benchmark_manifest"]
+    else:
+        if not args.audit_report or not args.benchmark_manifest:
+            raise ValueError("Version 1 requires --audit-report and --benchmark-manifest")
+        audit = read(args.audit_report)
+        if not audit.get("passed") or audit.get("task") != "G1JoystickFlatTerrain":
+            raise ValueError("Flat task audit must pass before training")
+        benchmark_result = read(args.benchmark_manifest)
+        num_envs = benchmark_result["selected_num_envs"]
+        profile = benchmark_result["selected_profile"]
+        if num_envs not in BENCHMARK_ENVS or profile != "controlled":
+            raise ValueError("Complete the controlled PPO benchmark before training")
+        selected = [trial for trial in benchmark_result["trials"]
+                    if trial["profile"] == profile and trial["num_envs"] == num_envs]
+        if (len(selected) != 1 or not selected[0]["completed"] or
+            not selected[0]["checkpoint_verified"] or
+            not math.isfinite(selected[0]["steps_per_second"])):
+            raise ValueError("Selected PPO benchmark has no verified finite result")
+        previous = None
+        audit_source = str(Path(args.audit_report).resolve())
+        benchmark_source = str(Path(args.benchmark_manifest).resolve())
     m1_gate = None
     if args.model == "M3":
         if not args.m1_gate:
@@ -158,8 +173,8 @@ def segment(args):
                     previous_run=str(previous_run) if previous_run else None,
                     previous_checkpoint=str(latest_checkpoint(previous_run)) if previous_run else None,
                     m1_gate=str(args.m1_gate) if args.m1_gate else None,
-                    flat_audit=str(Path(args.audit_report).resolve()),
-                    benchmark_manifest=str(Path(args.benchmark_manifest).resolve()),
+                    flat_audit=audit_source,
+                    benchmark_manifest=benchmark_source,
                     settings=read(output / "settings.json"), history=history,
                     walking_gate_met=passed,
                     latest_ppo_diagnostic=diagnostic[-1],
@@ -218,8 +233,8 @@ def main():
     segment_parser.add_argument("--model", choices=("M1", "M3"), required=True)
     segment_parser.add_argument("--version", type=int, required=True)
     segment_parser.add_argument("--seed", type=int, default=42)
-    segment_parser.add_argument("--benchmark-manifest", required=True)
-    segment_parser.add_argument("--audit-report", required=True)
+    segment_parser.add_argument("--benchmark-manifest", help="Required for version 1")
+    segment_parser.add_argument("--audit-report", help="Required for version 1")
     segment_parser.add_argument("--previous-run")
     segment_parser.add_argument("--m1-gate")
     segment_parser.add_argument("--output-dir", required=True)

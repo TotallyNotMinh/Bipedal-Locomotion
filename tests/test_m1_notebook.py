@@ -77,6 +77,24 @@ def test_input_discovery_finds_attached_segment_and_rejects_ambiguity(tmp_path):
         scope["choose_run"]("previous", "M1", 1)
 
 
+def test_m1_version_two_discovers_only_previous_segment(tmp_path):
+    working, inputs = tmp_path / "working", tmp_path / "input"
+    working.mkdir()
+    prior = inputs / "notebooks/trung1311/m1-baseline/m1_v1"
+    prior.mkdir(parents=True)
+    (prior / "manifest.json").write_text(json.dumps({"model": "M1", "seed": 42,
+                                                     "version": 1, "status": "continue"}))
+    (prior / "training.json").write_text("{}")
+    scope = dict(stage="m1", version=2, seed=42, working=working, inputs=inputs,
+                 Path=Path, json=json, audit_report_override=None,
+                 benchmark_manifest_override=None, previous_run_override=None,
+                 m1_gate_override=None, m3_gate_override=None)
+    exec(CELLS["inputs"], scope)
+    assert scope["previous_run"] == prior.resolve()
+    assert scope["audit_report"] is None
+    assert scope["benchmark_manifest"] is None
+
+
 def test_runtime_reuses_working_python_without_install(tmp_path):
     commands = []
 
@@ -136,7 +154,7 @@ def test_m1_version_two_uses_attached_checkpoint(tmp_path):
     working, repo = tmp_path / "working", tmp_path / "checkout"
     working.mkdir()
     repo.mkdir()
-    audit, benchmark, previous = [tmp_path / name for name in ("audit.json", "benchmark.json", "m1_v1")]
+    previous = tmp_path / "m1_v1"
     previous.mkdir()
     commands = []
 
@@ -150,7 +168,7 @@ def test_m1_version_two_uses_attached_checkpoint(tmp_path):
 
     scope = dict(stage="m1", version=2, seed=42, working=working, repo=repo,
                  training_python=sys.executable, env=os.environ.copy(), subprocess=SimpleNamespace(run=run),
-                 audit_report=audit, benchmark_manifest=benchmark, previous_run=previous,
+                 audit_report=None, benchmark_manifest=None, previous_run=previous,
                  m1_gate=None, m3_gate=None, load_json=lambda path: json.loads(Path(path).read_text()))
     exec(CELLS["run"], scope)
     assert len(commands) == 1
@@ -158,6 +176,8 @@ def test_m1_version_two_uses_attached_checkpoint(tmp_path):
     assert command[:4] == [sys.executable, "-u", "-m", "scripts.kaggle_segments"]
     assert command[command.index("--previous-run") + 1] == str(previous)
     assert command[command.index("--version") + 1] == "2"
+    assert "--audit-report" not in command
+    assert "--benchmark-manifest" not in command
 
 
 def test_prepare_cells_run_in_order_with_kaggle_paths_simulated(tmp_path):

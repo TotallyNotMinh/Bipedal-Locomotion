@@ -63,7 +63,8 @@ def test_second_saved_segment_advances_cumulative_steps(tmp_path, monkeypatch):
         output.mkdir()
         steps = int(command[command.index("--num-timesteps") + 1])
         (output / "checkpoints" / str(steps).zfill(12)).mkdir(parents=True)
-        runner.write(output / "settings.json", {"model": "M1", "control_dt": 0.02})
+        runner.write(output / "settings.json", {"model": "M1", "control_dt": 0.02,
+                                                "ppo": {"num_envs": 128}})
         runner.write(output / "training.json", {"environment_steps": steps})
         runner.write(output / "reload.json", {"action_verified": True})
         runner.write(output / "initial_fixed_command_evaluation.json", evaluation(50))
@@ -77,13 +78,15 @@ def test_second_saved_segment_advances_cumulative_steps(tmp_path, monkeypatch):
     runner.segment(SimpleNamespace(model="M1", version=1, seed=42, benchmark_manifest=benchmark,
                                    audit_report=audit,
                                    previous_run=None, m1_gate=None, output_dir=first))
-    runner.segment(SimpleNamespace(model="M1", version=2, seed=42, benchmark_manifest=benchmark,
-                                   audit_report=audit,
+    runner.segment(SimpleNamespace(model="M1", version=2, seed=42, benchmark_manifest=None,
+                                   audit_report=None,
                                    previous_run=first, m1_gate=None, output_dir=second))
     first_manifest = runner.read(first / "manifest.json")
     second_manifest = runner.read(second / "manifest.json")
     assert second_manifest["cumulative_steps"] == 2 * first_manifest["segment_steps"]
     assert second_manifest["version"] == 2
+    assert second_manifest["flat_audit"] == str(audit.resolve())
+    assert second_manifest["benchmark_manifest"] == str(benchmark.resolve())
     assert "--restore-run" in calls[1]
 
 

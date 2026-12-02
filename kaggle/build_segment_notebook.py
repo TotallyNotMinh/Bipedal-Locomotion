@@ -54,10 +54,12 @@ def notebook():
 
                 Select **GPU T4 x2**, turn **Internet on**, and attach the G1 robot-assets dataset.
                 Run all cells from the top. The default `stage = "prepare"` audits the flat task and
-                benchmarks PPO. Save that notebook version. In a new version, attach its output,
+                benchmarks PPO. Save that notebook run. In a fresh notebook copy, attach its output,
                 set `stage = "m1"`, and run version 1. Later versions attach the previous run and
                 increment `version`. Use `stage = "m3"` only after M1 passes; use `stage = "compare"`
-                only after M3 passes. The notebook finds unique attached outputs automatically.
+                only after M3 passes. The preparation output is needed for the first segment of
+                each model. Attach the robot-assets dataset to each training copy. The notebook
+                finds unique attached outputs automatically.
 
                 This notebook carries the current trainer source, so it works with the pinned
                 repository checkout without a Git push. Outputs stay under `/kaggle/working`.
@@ -131,8 +133,9 @@ def notebook():
             cell("markdown", "inputs-heading", """
                 ## Find saved inputs
 
-                For `m1` and `m3`, attach the saved audit and benchmark. For version 2 or later,
-                attach the previous segment. M3 also needs the passed M1 run. The comparison
+                For version 1 of `m1` or `m3`, attach the saved audit and benchmark. For version
+                2 or later, attach the previous segment; its manifest carries the selected PPO
+                settings. M3 also needs the passed M1 run. The comparison
                 needs the passed M1 and M3 runs. Set an override above if several matches exist.
             """),
             cell("code", "inputs", """
@@ -182,12 +185,13 @@ def notebook():
 
                 audit_report = benchmark_manifest = previous_run = m1_gate = m3_gate = None
                 if stage in {"m1", "m3"}:
-                    audit_report = choose_file("flat audit", "g1_flat_audit/flat_task_audit.json",
-                                               audit_report_override, lambda value: value.get("passed") is True)
-                    benchmark_manifest = choose_file("PPO benchmark", "g1_benchmark/benchmark.json",
-                                                     benchmark_manifest_override,
-                                                     lambda value: value.get("selected_profile") == "controlled")
-                    if version > 1:
+                    if version == 1:
+                        audit_report = choose_file("flat audit", "g1_flat_audit/flat_task_audit.json",
+                                                   audit_report_override, lambda value: value.get("passed") is True)
+                        benchmark_manifest = choose_file("PPO benchmark", "g1_benchmark/benchmark.json",
+                                                         benchmark_manifest_override,
+                                                         lambda value: value.get("selected_profile") == "controlled")
+                    else:
                         previous_run = choose_run("previous segment", stage.upper(), version - 1,
                                                   previous_run_override)
                         if load_json(previous_run / "manifest.json")["status"] != "continue":
@@ -335,15 +339,17 @@ def notebook():
                         "benchmark", "--output-dir", str(working / "g1_benchmark")], "benchmark.json")
                     if load_json(benchmark_out / "benchmark.json").get("selected_num_envs") is None:
                         raise RuntimeError("PPO benchmark incomplete; inspect its trials")
-                    print("Preparation complete. Save this Kaggle version and attach its outputs to M1 version 1.")
+                    print("Preparation complete. Save this run, then attach its output to a fresh M1 notebook copy.")
                 elif stage in {"m1", "m3"}:
                     model = stage.upper()
                     output = working / f"{stage}_v{version}"
                     command = ["scripts.kaggle_segments", "segment", "--model", model,
                                "--version", str(version), "--seed", str(seed),
-                               "--audit-report", str(audit_report),
-                               "--benchmark-manifest", str(benchmark_manifest),
                                "--output-dir", str(output)]
+                    if audit_report is not None:
+                        command += ["--audit-report", str(audit_report)]
+                    if benchmark_manifest is not None:
+                        command += ["--benchmark-manifest", str(benchmark_manifest)]
                     if previous_run is not None:
                         command += ["--previous-run", str(previous_run)]
                     if m1_gate is not None:
@@ -356,7 +362,7 @@ def notebook():
                     if result["status"] == "inspect":
                         print("Inspect contact_reward_trace before spending another segment.")
                     elif result["status"] == "continue":
-                        print("Save this version, attach its output, and increment version in a new session.")
+                        print("Save this run. In a fresh copy, attach this output and increment version.")
                     else:
                         print("Walking gate passed. Save this version and continue to M3 or comparison.")
                 else:

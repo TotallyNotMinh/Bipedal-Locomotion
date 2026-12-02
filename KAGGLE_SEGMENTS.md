@@ -1,9 +1,10 @@
 # Saved M1 and M3 walking runs
 
 The [Kaggle notebook](kaggle/m1-baseline.ipynb) runs this workflow. Leave
-`stage = "prepare"` for its first version, then set `stage = "m1"` and
-`version = 1` after attaching the preparation output. Increment `version`
-and attach the preceding segment in each later session. Set `stage = "m3"`
+`stage = "prepare"` for its first saved run, then create a fresh notebook copy,
+attach that run through **Input → Add Input**, and set `stage = "m1"` and
+`version = 1`. Create a fresh copy, increment `version`, and attach the
+preceding segment in each later session. Set `stage = "m3"`
 after M1 passes, then `stage = "compare"` after M3 passes. The notebook bundles
 the trainer files so a Git push is unnecessary.
 
@@ -41,8 +42,9 @@ controlled configuration: 64 samples per minibatch, `num_envs / 64`
 minibatches, four PPO passes, and learning rate `3e-4`. Each run uses a separate
 process, verifies its checkpoint action, and records finite PPO diagnostics.
 `benchmark.json` selects the largest configuration that sets a new
-environment-steps-per-second high using the second update. Keep this file for
-all later versions.
+environment-steps-per-second high using the second update. Attach the preparation
+output for version 1 of each model; later versions inherit the verified selection
+from the previous segment's manifest.
 
 ## 3. Train one saved segment per version
 
@@ -55,13 +57,11 @@ python -m scripts.kaggle_segments segment --model M1 --version 1 \
   --output-dir /kaggle/working/m1_v1
 ```
 
-Attach `m1_v1`, the audit, and the benchmark output to a new Kaggle version.
+Attach the complete `m1_v1` output to a new Kaggle version.
 Then run:
 
 ```bash
 python -m scripts.kaggle_segments segment --model M1 --version 2 \
-  --audit-report /kaggle/input/FLAT_AUDIT/g1_flat_audit/flat_task_audit.json \
-  --benchmark-manifest /kaggle/input/BENCHMARK/g1_benchmark/benchmark.json \
   --previous-run /kaggle/input/M1_V1/m1_v1 \
   --output-dir /kaggle/working/m1_v2
 ```
