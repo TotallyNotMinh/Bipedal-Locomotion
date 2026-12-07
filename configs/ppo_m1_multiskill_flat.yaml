@@ -1,14 +1,14 @@
-# Multi-Skill Flat-Terrain PPO Configuration (v2) for Model M1
-# Resumes directly from m1_multiskill_flat_54m_seed42 (107-D / 220-D, extra_obs_dims: 0)
-# v2 Fixes:
-#   - True fast running (body-frame local velocity + broad acceleration basin + flight stride)
-#   - True synchronized 2-foot jumping (cancels base alternating feet_phase, penalizes 1-foot stepping)
-#   - True 1-leg hopping (hard -6.0 touchdown penalty, knee-tuck reward >=0.9rad, active stance-leg flight)
-#   - Stronger, smoother upper-body balance (reduced arm action-rate penalty, stronger counter-swing)
+# Multi-Skill Flat-Terrain PPO Configuration (v3) for Model M1
+# Resumes directly from 174M v2 model (assets/checkpoints/m1_multiskill_flat_174m_seed42_params)
+# v3 Upgrades:
+#   - Faster sprinting (vx up to 3.2 m/s, stronger speed_progress & flight stride, eased contact_force)
+#   - Sharp multi-directional turning & U-turns (yaw up to +-2.8 rad/s, dedicated yaw_tracking + yaw_progress)
+#   - Higher explosive 2-foot jumps (30 cm foot height target, 1.05 Hz deeper crouch, contact_force cancelled)
+#   - Longer uninterrupted 1-leg hops (consecutive air-streak bonus + -12.0 touchdown penalty)
 
 model:
   id: "M1"
-  role: "Multi-Skill PPO MLP v2 on flat terrain (resumed from 54.07M checkpoint)"
+  role: "Multi-Skill PPO MLP v3 on flat terrain (resumed from 174M v2 checkpoint)"
   input_dim: 107
   privileged_input_dim: 220
   action_dim: 29
@@ -20,63 +20,69 @@ environment:
 
 multiskill:
   enabled: true
-  # Give slightly higher weight to jump/hop so acrobatic skills converge sharply
-  skill_probs: [0.40, 0.28, 0.16, 0.16]
+  skill_probs: [0.38, 0.28, 0.17, 0.17]
   command_resample_steps: 250
 
-  # Wider omni-directional & running commands
-  walk_run_vx: [-1.5, 2.5]
-  walk_run_vy: [-0.8, 0.8]
-  walk_run_yaw: [-2.2, 2.2]
+  # Sprint + backward + sharp multi-directional turning
+  walk_run_vx: [-1.8, 3.2]
+  walk_run_vy: [-0.9, 0.9]
+  walk_run_yaw: [-2.8, 2.8]
 
-  # Jumping & walk/run-and-jump commands
-  jump_vx: [-0.4, 1.6]
+  # Explosive high 2-foot jump & run-and-jump
+  jump_vx: [-0.4, 1.5]
   jump_vy: [-0.3, 0.3]
   jump_yaw: [-0.8, 0.8]
 
-  # One-leg hopping (hop_left / hop_right) commands
-  hop_vx: [-0.3, 1.0]
+  # Sustained uninterrupted 1-leg hopping
+  hop_vx: [-0.3, 0.8]
   hop_vy: [-0.3, 0.3]
   hop_yaw: [-0.8, 0.8]
 
-  jump_freq_hz: 1.35
-  hop_freq_hz: 1.65
+  jump_freq_hz: 1.05
+  hop_freq_hz: 1.40
 
-  # v2 sharpened rewards
-  fast_tracking_scale: 2.5
-  speed_progress_scale: 1.5
-  running_air_scale: 1.2
+  foot_air_height_jump: 0.30
+  foot_lift_target_hop: 0.24
+  tuck_knee_target_rad: 1.05
+  stance_foot_air_hop: 0.08
 
-  jump_flight_scale: 5.0
-  jump_pelvis_lift_scale: 3.0
+  # v3 sharpened rewards
+  fast_tracking_scale: 3.0
+  speed_progress_scale: 2.5
+  yaw_tracking_scale: 3.5
+  running_air_scale: 2.5
+
+  jump_flight_scale: 8.0
+  jump_pelvis_lift_scale: 5.5
   jump_landing_scale: 0.8
-  jump_single_foot_penalty: -3.0
+  jump_single_foot_penalty: -4.0
 
-  hop_lifted_foot_scale: 3.5
-  hop_knee_tuck_scale: 1.5
-  hop_stance_flight_scale: 4.0
+  hop_lifted_foot_scale: 4.0
+  hop_knee_tuck_scale: 2.0
+  hop_streak_scale: 3.5
+  hop_stance_flight_scale: 5.0
   hop_stance_land_scale: 0.8
-  hop_touchdown_penalty: -6.0
+  hop_touchdown_penalty: -12.0
 
   cancel_base_walking_rewards: true
 
-  # Upper-body balance coordination (arms, shoulders, waist)
-  upper_body_freedom_scale: 0.12
-  arm_counter_swing_scale: 0.80
-  upper_body_balance_scale: 0.60
-  arm_action_rate_penalty: -0.005
+  # Upper-body balance coordination
+  upper_body_freedom_scale: 0.14
+  arm_counter_swing_scale: 0.90
+  upper_body_balance_scale: 0.70
+  arm_action_rate_penalty: -0.004
 
 warm_start:
   enabled: true
-  # Resume directly from 54.07M multi-skill checkpoint (same 107-D / 220-D obs -> extra_obs_dims: 0)
-  params_path: "assets/checkpoints/m1_multiskill_flat_54m_seed42_params"
+  # Resume directly from 174M v2 model (same 107-D / 220-D obs -> extra_obs_dims: 0)
+  params_path: "assets/checkpoints/m1_multiskill_flat_174m_seed42_params"
   extra_obs_dims: 0
 
 ppo:
   use_playground_defaults: true
 
-  # 120M steps resume (~3.7h on Kaggle T4) -> total ~174M multi-skill steps
-  num_timesteps: 120000000
+  # 150M steps resume (~1h50m on Colab Pro L4) -> total ~325M multi-skill steps
+  num_timesteps: 150000000
   num_envs: 2048
   num_evals: 15
   episode_length: 1000
@@ -85,8 +91,8 @@ ppo:
   num_minibatches: 32
   num_updates_per_batch: 4
   batch_size: 256
-  learning_rate: 2.5e-4
-  entropy_cost: 0.01           # Slightly higher exploration to break old walking habit during jump/hop
+  learning_rate: 2.0e-4
+  entropy_cost: 0.01
   discounting: 0.97
   reward_scaling: 1.0
   clipping_epsilon: 0.2

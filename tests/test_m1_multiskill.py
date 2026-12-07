@@ -22,7 +22,7 @@ def test_multiskill_config_loading():
     assert cfg["multiskill"]["cancel_base_walking_rewards"] is True
     assert cfg["warm_start"]["enabled"] is True
     assert cfg["warm_start"]["extra_obs_dims"] == 0
-    assert cfg["ppo"]["num_timesteps"] == 120_000_000
+    assert cfg["ppo"]["num_timesteps"] == 150_000_000
     assert cfg["ppo"]["network_factory"]["policy_hidden_layer_sizes"] == [512, 256, 128]
 
 
