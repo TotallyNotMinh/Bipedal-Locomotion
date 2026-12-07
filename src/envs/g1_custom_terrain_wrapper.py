@@ -381,7 +381,13 @@ class G1CustomTerrainWrapper:
         max_x = max(1.0, self._half_x - margin)
         max_y = max(1.0, self._half_y - margin)
 
-        if self.terrain_cfg.category in ("gentle_slopes", "steep_slopes_obstacles"):
+        if self.terrain_cfg.category == "steep_slopes_obstacles":
+            # Obstacle boxes begin around x = -2m on a 32m arena; spawn right before them facing uphill (+x)
+            spawn_x = jax.random.uniform(rng_spawn, (), minval=-2.5, maxval=3.0)
+            rng_spawn, rng_y = jax.random.split(rng_spawn)
+            spawn_y = jax.random.uniform(rng_y, (), minval=-max_y * 0.7, maxval=max_y * 0.7)
+            yaw = jax.random.uniform(rng_yaw, (), minval=-0.35, maxval=0.35)
+        elif self.terrain_cfg.category == "gentle_slopes":
             # Spawn toward the lower (-x) side facing generally uphill (+x)
             spawn_x = jax.random.uniform(rng_spawn, (), minval=-max_x, maxval=-max_x * 0.25)
             rng_spawn, rng_y = jax.random.split(rng_spawn)

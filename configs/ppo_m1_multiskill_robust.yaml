@@ -1,0 +1,123 @@
+# Multi-Skill Robust Push-Recovery & Slippery-Floor PPO Configuration (Hướng 3)
+# Resumes directly from 325M Flat Multi-Skill v3 checkpoint (assets/checkpoints/m1_multiskill_flat_325m_seed42_params)
+# Upgrades:
+#   - Strong frequent random pushes: 0.5 -> 3.8 m/s XY velocity impulses every 2.5 - 5.5s (~2x default)
+#   - Ice-slippery to grippy floor friction randomization: mu in [0.12, 1.10] (default was [0.4, 1.0])
+#   - Wider torso mass/payload randomization: [-2.0, +3.0] kg
+#   - Post-push upright recovery reward bonus (1.5s window after each push)
+
+model:
+  id: "M1"
+  role: "Multi-Skill PPO MLP with Strong Push Recovery & Slippery-Floor Adaptation (warm-started from 325M v3)"
+  input_dim: 107
+  privileged_input_dim: 220
+  action_dim: 29
+  use_history: false
+
+environment:
+  playground_env_name: "G1JoystickFlatTerrain"
+  use_domain_randomization: true
+
+robustness:
+  enabled: true
+  push_enabled: true
+  push_interval_range: [2.5, 5.5]
+  push_magnitude_range: [0.5, 3.8]
+  friction_range: [0.12, 1.10]
+  torso_mass_range: [-2.0, 3.0]
+  recovery_bonus_scale: 1.2
+  recovery_window_steps: 75
+
+multiskill:
+  enabled: true
+  # Balance walking/running stability (50%) while retaining all jump & hop skills
+  skill_probs: [0.50, 0.20, 0.15, 0.15]
+  command_resample_steps: 250
+
+  walk_run_vx: [-1.6, 2.8]
+  walk_run_vy: [-0.9, 0.9]
+  walk_run_yaw: [-2.4, 2.4]
+
+  jump_vx: [-0.4, 1.4]
+  jump_vy: [-0.3, 0.3]
+  jump_yaw: [-0.8, 0.8]
+
+  hop_vx: [-0.3, 0.8]
+  hop_vy: [-0.3, 0.3]
+  hop_yaw: [-0.8, 0.8]
+
+  jump_freq_hz: 1.05
+  hop_freq_hz: 1.40
+
+  foot_air_height_jump: 0.28
+  foot_lift_target_hop: 0.23
+  tuck_knee_target_rad: 1.05
+  stance_foot_air_hop: 0.08
+
+  fast_tracking_scale: 3.0
+  speed_progress_scale: 2.3
+  yaw_tracking_scale: 3.2
+  running_air_scale: 2.2
+
+  jump_flight_scale: 7.5
+  jump_pelvis_lift_scale: 5.0
+  jump_landing_scale: 0.8
+  jump_single_foot_penalty: -4.0
+
+  hop_lifted_foot_scale: 4.0
+  hop_knee_tuck_scale: 2.0
+  hop_streak_scale: 3.5
+  hop_stance_flight_scale: 5.0
+  hop_stance_land_scale: 0.8
+  hop_touchdown_penalty: -12.0
+
+  cancel_base_walking_rewards: true
+
+  upper_body_freedom_scale: 0.14
+  arm_counter_swing_scale: 0.90
+  upper_body_balance_scale: 0.85
+  arm_action_rate_penalty: -0.004
+
+warm_start:
+  enabled: true
+  # Resume directly from 325M Flat Multi-Skill v3 checkpoint (same 107-D / 220-D obs -> extra_obs_dims: 0)
+  params_path: "assets/checkpoints/m1_multiskill_flat_325m_seed42_params"
+  extra_obs_dims: 0
+
+ppo:
+  use_playground_defaults: true
+
+  # 100M steps fine-tuning (~45 min on Colab A100, ~1h10m on L4)
+  num_timesteps: 100000000
+  num_envs: 2048
+  num_evals: 15
+  episode_length: 1000
+  action_repeat: 1
+  unroll_length: 20
+  num_minibatches: 32
+  num_updates_per_batch: 4
+  batch_size: 256
+  learning_rate: 1.5e-4
+  entropy_cost: 0.008
+  discounting: 0.97
+  reward_scaling: 1.0
+  clipping_epsilon: 0.2
+  normalize_observations: true
+  max_devices_per_host: 1
+  seed: 42
+
+  network_factory:
+    policy_hidden_layer_sizes: [512, 256, 128]
+    value_hidden_layer_sizes: [512, 256, 128]
+
+smoke_test:
+  num_timesteps: 500000
+  num_envs: 512
+  num_evals: 3
+  batch_size: 128
+  num_minibatches: 8
+
+logging:
+  save_checkpoints: true
+  save_metrics_jsonl: true
+  save_summary_json: true

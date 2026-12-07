@@ -262,6 +262,11 @@ def train_m1_playground_ppo(
 
     from src.envs.g1_custom_terrain_wrapper import CustomTerrainConfig, G1CustomTerrainWrapper
     from src.envs.g1_multiskill_env import G1MultiSkillFlatWrapper, MultiSkillConfig
+    from src.envs.g1_robustness import (
+        G1RobustnessWrapper,
+        RobustnessConfig,
+        make_robust_domain_randomizer,
+    )
 
     cfg = load_ppo_config(config_path)
     env_cfg_section = cfg.get("environment", {})
@@ -269,6 +274,7 @@ def train_m1_playground_ppo(
     ms_cfg_section = cfg.get("multiskill", {})
     ws_cfg_section = cfg.get("warm_start", {})
     ct_cfg_section = dict(cfg.get("custom_terrain", {}))
+    rob_cfg_section = dict(cfg.get("robustness", {}))
 
     if terrain_category_override is not None:
         ct_cfg_section["category"] = terrain_category_override
@@ -325,6 +331,29 @@ def train_m1_playground_ppo(
             flush=True,
         )
 
+    use_robustness = bool(rob_cfg_section.get("enabled", False))
+    robustness_meta: Dict[str, Any] = {"enabled": False}
+    rob_config: Optional[RobustnessConfig] = None
+    if use_robustness:
+        rob_config = RobustnessConfig.from_dict(rob_cfg_section)
+        env = G1RobustnessWrapper(env, config=rob_config)
+        eval_env = G1RobustnessWrapper(eval_env, config=rob_config)
+        robustness_meta = {
+            "enabled": True,
+            "push_enabled": bool(rob_config.push_enabled),
+            "push_interval_range": list(rob_config.push_interval_range),
+            "push_magnitude_range": list(rob_config.push_magnitude_range),
+            "friction_range": list(rob_config.friction_range),
+            "torso_mass_range": list(rob_config.torso_mass_range),
+            "recovery_bonus_scale": float(rob_config.recovery_bonus_scale),
+        }
+        print(
+            f"[+] Robustness wrapper enabled: push={rob_config.push_magnitude_range} m/s "
+            f"every {rob_config.push_interval_range}s, friction={rob_config.friction_range}, "
+            f"torso_mass={rob_config.torso_mass_range} kg",
+            flush=True,
+        )
+
     if use_multiskill:
         ms_config = MultiSkillConfig.from_dict(ms_cfg_section)
         env = G1MultiSkillFlatWrapper(env, config=ms_config)
@@ -345,11 +374,12 @@ def train_m1_playground_ppo(
     print(f"    Domain randomizer available: {env_info['has_domain_randomizer']} (enabled={use_dr})", flush=True)
     print(f"    Multi-Skill wrapper enabled: {use_multiskill}", flush=True)
 
-    randomizer = (
-        loader.get_domain_randomizer(env_name)
-        if (use_dr and hasattr(loader, "get_domain_randomizer"))
-        else None
-    )
+    if use_dr and use_robustness and rob_config is not None:
+        randomizer = make_robust_domain_randomizer(rob_config)
+    elif use_dr and hasattr(loader, "get_domain_randomizer"):
+        randomizer = loader.get_domain_randomizer(env_name)
+    else:
+        randomizer = None
 
     # Resolve optional warm-start params (supports Zero-Pad input expansion 103->107)
     resolved_ws_path: Optional[Path] = None
@@ -397,6 +427,7 @@ def train_m1_playground_ppo(
         "timestamp": datetime.now().isoformat(),
         "env_info": env_info,
         "custom_terrain": custom_terrain_meta,
+        "robustness": robustness_meta,
         "multiskill": ms_cfg_section if use_multiskill else {"enabled": False},
         "warm_start": {
             "enabled": restore_params is not None,

@@ -70,6 +70,10 @@ def render_demo(
     skill: str | None = None,
     terrain_category: str | None = None,
     terrain_difficulty: float | None = None,
+    friction: float | None = None,
+    push_step: int | None = None,
+    push_vx: float = 0.0,
+    push_vy: float = 0.0,
     seed: int = 0,
 ) -> Path:
     import jax
@@ -79,6 +83,11 @@ def render_demo(
     from brax.training.agents.ppo import networks as ppo_networks
     from src.envs.g1_custom_terrain_wrapper import CustomTerrainConfig, G1CustomTerrainWrapper
     from src.envs.g1_multiskill_env import G1MultiSkillFlatWrapper, MultiSkillConfig, SKILL_NAMES
+    from src.envs.g1_robustness import (
+        G1RobustnessWrapper,
+        RobustnessConfig,
+        apply_fixed_floor_friction,
+    )
 
     cfg_path = run_dir / "resolved_config.json"
     params_path = run_dir / "m1_final_params"
@@ -109,6 +118,37 @@ def render_demo(
     env = loader.load(env_name)
     if use_custom_terrain:
         env = G1CustomTerrainWrapper(env, config=CustomTerrainConfig.from_dict(ct_meta))
+        # Enhance lighting, floor contrast, and camera distance so non-flat terrains
+        # (slopes, hills, stairs, obstacles) render brightly with clear 3D depth instead of dark soil.
+        mj_m = env.mj_model
+        if mj_m.nlight > 0:
+            mj_m.light_type[0] = 0  # Directional sunlight (lights entire 32m x 32m arena evenly at any height)
+            mj_m.light_dir[0] = [-0.35, 0.25, -0.90]
+            mj_m.light_ambient[0] = [0.35, 0.35, 0.35]
+            mj_m.light_diffuse[0] = [0.95, 0.95, 0.95]
+            mj_m.light_specular[0] = [0.25, 0.25, 0.25]
+        floor_id = mj_m.geom("floor").id
+        mid = int(mj_m.geom_matid[floor_id])
+        if mid >= 0:
+            mj_m.mat_texid[mid, :] = -1  # Remove dark brown rough-soil texture
+            mj_m.mat_rgba[mid] = [0.74, 0.80, 0.86, 1.0]  # Crisp light slate-blue for clear 3D shadows
+            mj_m.mat_reflectance[mid] = 0.05
+        else:
+            mj_m.geom_rgba[floor_id] = [0.74, 0.80, 0.86, 1.0]
+        for ci in range(mj_m.ncam):
+            if mj_m.camera(ci).name == "track":
+                mj_m.cam_pos[ci] = [2.9, -2.1, 0.90]
+    if friction is not None:
+        apply_fixed_floor_friction(env.unwrapped if hasattr(env, "unwrapped") else env, friction)
+        print(f"[+] Fixed floor friction applied for demo: mu = {friction:.2f}")
+    if push_step is not None:
+        rob_cfg = RobustnessConfig(
+            push_enabled=False,
+            scripted_push_step=int(push_step),
+            scripted_push_vel_xy=(float(push_vx), float(push_vy)),
+        )
+        env = G1RobustnessWrapper(env, config=rob_cfg)
+        print(f"[+] Scripted push enabled: step={push_step}, dvel=({push_vx:.2f}, {push_vy:.2f}) m/s")
     if is_multiskill:
         ms_cfg = MultiSkillConfig.from_dict(ms_meta)
         if skill is not None:
@@ -226,6 +266,10 @@ def main():
         default=None,
         help="Optional terrain difficulty override in [0, 1]",
     )
+    parser.add_argument("--friction", type=float, default=None, help="Fixed floor friction mu (e.g. 0.18 for icy floor)")
+    parser.add_argument("--push-step", type=int, default=None, help="Timestep to apply scripted push (e.g. 150 = 3.0s)")
+    parser.add_argument("--push-vx", type=float, default=0.0, help="Scripted push delta vx (m/s)")
+    parser.add_argument("--push-vy", type=float, default=0.0, help="Scripted push delta vy (m/s)")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
 
@@ -243,6 +287,10 @@ def main():
         skill=args.skill,
         terrain_category=args.terrain_category,
         terrain_difficulty=args.terrain_difficulty,
+        friction=args.friction,
+        push_step=args.push_step,
+        push_vx=args.push_vx,
+        push_vy=args.push_vy,
         seed=args.seed,
     )
 

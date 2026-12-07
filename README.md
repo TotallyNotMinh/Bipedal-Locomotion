@@ -314,6 +314,7 @@ Follow `KAGGLE_GUIDE.md` to set up and train on Kaggle:
 | `m1_multiskill_flat_54m_seed42_params` | 54M | Kaggle T4 | `+15.79` | Multi-Skill v1 warm-start (103-D → 107-D) |
 | `m1_multiskill_flat_174m_seed42_params` | 174M | Colab Pro L4 | `+30.02` | Multi-Skill v2 (`swing_peak=48.7`, `upper_body=+73.2`) |
 | `m1_multiskill_flat_325m_seed42_params` | 325M | Colab Pro L4 | **`+53.92`** | Multi-Skill v3 (`swing_peak=68.6`, `upper_body=+101.1`, `skill_specific=+3243.8`) |
+| `m1_multiskill_terrains_d45_153m_seed42_params` | 153M | Colab T4 + A100 | `+38.63` (peak) | Multi-Skill on 4 mixed non-flat terrains (`d=0.45`, 5/5 10s `walk_run` trials) |
 
 ### Training Multi-Skill on Procedural Non-Flat Terrains (MJX)
 `src/envs/g1_custom_terrain_wrapper.py` injects the procedural heightfields from `configs/terrain.yaml` directly into `G1JoystickRoughTerrain` (`mj_model` & `mjx_model`, $32\text{ m} \times 32\text{ m}$ arena) with terrain-aware spawning, ground-relative `feet_phase` compensation, and ground-relative foot/pelvis clearance for Multi-Skill rewards.
@@ -336,4 +337,25 @@ python scripts/render_m1_demo.py \
   --skill walk_run --vx 1.5 \
   --terrain-category mixed_terrains --terrain-difficulty 0.45 \
   --output results/m1_multiskill_terrains_d45_seed42/demo_terrains.mp4
+```
+
+### Strong Push Recovery & Slippery-Floor Training (`configs/ppo_m1_multiskill_robust.yaml`)
+`src/envs/g1_robustness.py` extends flat-terrain Multi-Skill training (warm-started from the 325M v3 checkpoint) with strong frequent velocity impulses (`0.5 -> 3.8 m/s` every `2.5–5.5s`), ice-slippery to grippy floor friction randomization (`mu in [0.12, 1.10]`), torso mass perturbations (`[-2.0, +3.0] kg`), and a post-push upright recovery reward bonus.
+
+```bash
+# Train 100M steps (~45 min on Colab A100, ~1h10m on L4)
+python scripts/train_kaggle.py \
+  --ppo-config configs/ppo_m1_multiskill_robust.yaml \
+  --output-dir results/m1_multiskill_robust_100m_seed42
+
+# Render controlled comparison demos (fixed icy floor or scripted side push)
+python scripts/render_m1_demo.py \
+  --run-dir results/m1_multiskill_robust_100m_seed42 \
+  --skill walk_run --vx 1.6 --friction 0.18 \
+  --output results/m1_multiskill_robust_100m_seed42/demo_icy_floor.mp4
+
+python scripts/render_m1_demo.py \
+  --run-dir results/m1_multiskill_robust_100m_seed42 \
+  --skill walk_run --vx 1.4 --push-step 150 --push-vy 2.8 \
+  --output results/m1_multiskill_robust_100m_seed42/demo_side_push.mp4
 ```
