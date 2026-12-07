@@ -51,14 +51,14 @@ def main():
         "--category",
         type=str,
         default=None,
-        choices=["flat", "gentle_slopes", "rolling_hills", "rough_terrain", "steep_slopes_obstacles"],
-        help="Singular terrain category for local terrain/curriculum tracking",
+        choices=["flat", "gentle_slopes", "rolling_hills", "rough_terrain", "steep_slopes_obstacles", "mixed_terrains"],
+        help="Procedural terrain category (overrides YAML custom_terrain.category when set)",
     )
     parser.add_argument(
         "--difficulty",
         type=float,
-        default=0.0,
-        help="Initial curriculum difficulty d in [0, 1]",
+        default=None,
+        help="Terrain difficulty d in [0, 1] (overrides YAML custom_terrain.difficulty when set)",
     )
     parser.add_argument(
         "--terrain-config",
@@ -166,10 +166,12 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
 
     print("\n[+] Generating singular terrain environment...")
+    local_cat = None if args.category == "mixed_terrains" else args.category
+    local_diff = 0.0 if args.difficulty is None else args.difficulty
     env_cfg = G1EnvConfig(
         model_id=args.model,
-        category=args.category,
-        difficulty=args.difficulty,
+        category=local_cat,
+        difficulty=local_diff,
         terrain_config_path=args.terrain_config,
         num_envs=effective_num_envs,
         history_length=args.history_len,
@@ -227,6 +229,8 @@ def main():
             seed=args.seed,
             smoke_test=args.smoke_test,
             warm_start_params_path=args.warm_start_params,
+            terrain_category_override=args.category,
+            terrain_difficulty_override=args.difficulty,
         )
     else:
         print(

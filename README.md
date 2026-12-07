@@ -297,7 +297,43 @@ Follow `KAGGLE_GUIDE.md` to set up and train on Kaggle:
    ```
 5. **Render Per-Skill Demo Videos Locally (macOS / Linux):**
    ```bash
-   python scripts/render_m1_demo.py --run-dir results/m1_multiskill_flat_150m_seed42 --skill walk_run --vx 2.0 --output results/m1_multiskill_flat_150m_seed42/demo_run.mp4
-   python scripts/render_m1_demo.py --run-dir results/m1_multiskill_flat_150m_seed42 --skill jump --vx 0.8 --output results/m1_multiskill_flat_150m_seed42/demo_jump.mp4
-   python scripts/render_m1_demo.py --run-dir results/m1_multiskill_flat_150m_seed42 --skill hop_left --vx 0.5 --output results/m1_multiskill_flat_150m_seed42/demo_hop_left.mp4
+   python scripts/render_m1_demo.py --run-dir results/m1_multiskill_v3_150m_seed42 --skill walk_run --vx 2.2 --output results/m1_multiskill_v3_150m_seed42/demo_walk_run.mp4
+   python scripts/render_m1_demo.py --run-dir results/m1_multiskill_v3_150m_seed42 --skill jump --vx 0.6 --output results/m1_multiskill_v3_150m_seed42/demo_jump.mp4
+   python scripts/render_m1_demo.py --run-dir results/m1_multiskill_v3_150m_seed42 --skill hop_left --vx 0.4 --output results/m1_multiskill_v3_150m_seed42/demo_hop_left.mp4
+   python scripts/render_m1_demo.py --run-dir results/m1_multiskill_v3_150m_seed42 --skill hop_right --vx 0.4 --output results/m1_multiskill_v3_150m_seed42/demo_hop_right.mp4
    ```
+
+---
+
+## 7. Multi-Skill Checkpoints & Procedural Non-Flat Terrain MJX Training
+
+### Completed M1 Checkpoints (`assets/checkpoints/`)
+| Checkpoint | Steps (Total) | Hardware | Eval Reward | Highlights |
+|:---|:---:|:---|:---:|:---|
+| `m1_flat_150m_seed42_params` | 150M | Kaggle T4 | `+9.43` | Flat walking baseline (103-D) |
+| `m1_multiskill_flat_54m_seed42_params` | 54M | Kaggle T4 | `+15.79` | Multi-Skill v1 warm-start (103-D → 107-D) |
+| `m1_multiskill_flat_174m_seed42_params` | 174M | Colab Pro L4 | `+30.02` | Multi-Skill v2 (`swing_peak=48.7`, `upper_body=+73.2`) |
+| `m1_multiskill_flat_325m_seed42_params` | 325M | Colab Pro L4 | **`+53.92`** | Multi-Skill v3 (`swing_peak=68.6`, `upper_body=+101.1`, `skill_specific=+3243.8`) |
+
+### Training Multi-Skill on Procedural Non-Flat Terrains (MJX)
+`src/envs/g1_custom_terrain_wrapper.py` injects the procedural heightfields from `configs/terrain.yaml` directly into `G1JoystickRoughTerrain` (`mj_model` & `mjx_model`, $32\text{ m} \times 32\text{ m}$ arena) with terrain-aware spawning, ground-relative `feet_phase` compensation, and ground-relative foot/pelvis clearance for Multi-Skill rewards.
+
+```bash
+# Warm-start from 325M Multi-Skill v3 across ALL 4 non-flat terrains simultaneously (mixed_terrains, d=0.45)
+python scripts/train_kaggle.py \
+  --ppo-config configs/ppo_m1_multiskill_terrains.yaml \
+  --output-dir results/m1_multiskill_terrains_d45_seed42
+
+# Or focus on a single terrain category & difficulty (gentle_slopes | rolling_hills | rough_terrain | steep_slopes_obstacles)
+python scripts/train_kaggle.py \
+  --ppo-config configs/ppo_m1_multiskill_terrains.yaml \
+  --category steep_slopes_obstacles --difficulty 0.6 \
+  --output-dir results/m1_multiskill_steep_d60_seed42
+
+# Render a demo video on any procedural terrain (auto-loaded from resolved_config.json, or overridden via CLI)
+python scripts/render_m1_demo.py \
+  --run-dir results/m1_multiskill_terrains_d45_seed42 \
+  --skill walk_run --vx 1.5 \
+  --terrain-category mixed_terrains --terrain-difficulty 0.45 \
+  --output results/m1_multiskill_terrains_d45_seed42/demo_terrains.mp4
+```

@@ -68,6 +68,8 @@ def render_demo(
     vy: float = 0.0,
     yaw: float = 0.0,
     skill: str | None = None,
+    terrain_category: str | None = None,
+    terrain_difficulty: float | None = None,
     seed: int = 0,
 ) -> Path:
     import jax
@@ -75,6 +77,7 @@ def render_demo(
     from brax.io import model as brax_model
     from brax.training.acme import running_statistics
     from brax.training.agents.ppo import networks as ppo_networks
+    from src.envs.g1_custom_terrain_wrapper import CustomTerrainConfig, G1CustomTerrainWrapper
     from src.envs.g1_multiskill_env import G1MultiSkillFlatWrapper, MultiSkillConfig, SKILL_NAMES
 
     cfg_path = run_dir / "resolved_config.json"
@@ -92,9 +95,20 @@ def render_demo(
     normalize_obs = meta.get("ppo_params", {}).get("normalize_observations", True)
     ms_meta = meta.get("multiskill", {})
     is_multiskill = bool(ms_meta.get("enabled", False))
+    ct_meta = dict(meta.get("custom_terrain", {}))
+    if terrain_category is not None:
+        ct_meta["enabled"] = terrain_category != "flat"
+        ct_meta["category"] = terrain_category
+    if terrain_difficulty is not None:
+        ct_meta["difficulty"] = float(terrain_difficulty)
+    use_custom_terrain = bool(ct_meta.get("enabled", False))
+    if use_custom_terrain and env_name == "G1JoystickFlatTerrain":
+        env_name = "G1JoystickRoughTerrain"
 
     loader = _resolve_loader()
     env = loader.load(env_name)
+    if use_custom_terrain:
+        env = G1CustomTerrainWrapper(env, config=CustomTerrainConfig.from_dict(ct_meta))
     if is_multiskill:
         ms_cfg = MultiSkillConfig.from_dict(ms_meta)
         if skill is not None:
@@ -199,6 +213,19 @@ def main():
         choices=["walk_run", "jump", "hop_left", "hop_right"],
         help="Skill mode to render for Multi-Skill policies",
     )
+    parser.add_argument(
+        "--terrain-category",
+        type=str,
+        default=None,
+        choices=["flat", "gentle_slopes", "rolling_hills", "rough_terrain", "steep_slopes_obstacles", "mixed_terrains"],
+        help="Optional procedural terrain override for rendering",
+    )
+    parser.add_argument(
+        "--terrain-difficulty",
+        type=float,
+        default=None,
+        help="Optional terrain difficulty override in [0, 1]",
+    )
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
 
@@ -214,6 +241,8 @@ def main():
         vy=args.vy,
         yaw=args.yaw,
         skill=args.skill,
+        terrain_category=args.terrain_category,
+        terrain_difficulty=args.terrain_difficulty,
         seed=args.seed,
     )
 

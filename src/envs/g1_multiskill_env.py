@@ -344,15 +344,18 @@ class G1MultiSkillFlatWrapper:
         qpos = data.qpos
         qvel = data.qvel
         joint_pos = qpos[7 : 7 + self.action_size]
-        pelvis_z = qpos[2]
+        ground_z_pelvis = state.info.get("ground_z_pelvis", jp.float32(0.0))
+        ground_z_left = state.info.get("ground_z_left_foot", jp.float32(0.0))
+        ground_z_right = state.info.get("ground_z_right_foot", jp.float32(0.0))
+        pelvis_z = qpos[2] - ground_z_pelvis
         pelvis_vz = qvel[2]
 
         local_vel_xy = _world_to_local_xy(qpos[3:7], qvel[0:3])
         ang_vel_xy = qvel[3:5]
         ang_vel_z = qvel[5]
 
-        left_foot_z = data.site_xpos[self._left_foot_site, 2]
-        right_foot_z = data.site_xpos[self._right_foot_site, 2]
+        left_foot_z = data.site_xpos[self._left_foot_site, 2] - ground_z_left
+        right_foot_z = data.site_xpos[self._right_foot_site, 2] - ground_z_right
         min_foot_z = jp.minimum(left_foot_z, right_foot_z)
         max_foot_z = jp.maximum(left_foot_z, right_foot_z)
 

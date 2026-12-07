@@ -250,6 +250,8 @@ def train_m1_playground_ppo(
     seed: Optional[int] = None,
     smoke_test: bool = False,
     warm_start_params_path: Optional[str | Path] = None,
+    terrain_category_override: Optional[str] = None,
+    terrain_difficulty_override: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Trains Model M1 (Standard or Multi-Skill PPO MLP) using MuJoCo Playground + Brax PPO."""
     import jax
@@ -258,6 +260,7 @@ def train_m1_playground_ppo(
     from brax.training.agents.ppo import train as ppo
     from mujoco_playground import wrapper
 
+    from src.envs.g1_custom_terrain_wrapper import CustomTerrainConfig, G1CustomTerrainWrapper
     from src.envs.g1_multiskill_env import G1MultiSkillFlatWrapper, MultiSkillConfig
 
     cfg = load_ppo_config(config_path)
@@ -265,8 +268,23 @@ def train_m1_playground_ppo(
     log_cfg = cfg.get("logging", {})
     ms_cfg_section = cfg.get("multiskill", {})
     ws_cfg_section = cfg.get("warm_start", {})
+    ct_cfg_section = dict(cfg.get("custom_terrain", {}))
 
-    env_name = env_name_override or env_cfg_section.get("playground_env_name", "G1JoystickFlatTerrain")
+    if terrain_category_override is not None:
+        ct_cfg_section["category"] = terrain_category_override
+        if terrain_category_override != "flat":
+            ct_cfg_section["enabled"] = True
+    if terrain_difficulty_override is not None:
+        ct_cfg_section["difficulty"] = float(terrain_difficulty_override)
+
+    use_custom_terrain = bool(ct_cfg_section.get("enabled", False))
+    env_name = env_name_override or env_cfg_section.get(
+        "playground_env_name",
+        "G1JoystickRoughTerrain" if use_custom_terrain else "G1JoystickFlatTerrain",
+    )
+    if use_custom_terrain and env_name == "G1JoystickFlatTerrain":
+        env_name = "G1JoystickRoughTerrain"
+
     use_dr = bool(env_cfg_section.get("use_domain_randomization", True))
     use_multiskill = bool(ms_cfg_section.get("enabled", False))
 
@@ -283,6 +301,29 @@ def train_m1_playground_ppo(
     env = loader.load(env_name)
     eval_env_cfg = loader.get_default_config(env_name) if hasattr(loader, "get_default_config") else None
     eval_env = loader.load(env_name, config=eval_env_cfg) if eval_env_cfg is not None else loader.load(env_name)
+
+    custom_terrain_meta: Dict[str, Any] = {"enabled": False}
+    if use_custom_terrain:
+        ct_config = CustomTerrainConfig.from_dict(ct_cfg_section)
+        env = G1CustomTerrainWrapper(env, config=ct_config)
+        eval_env = G1CustomTerrainWrapper(eval_env, config=ct_config)
+        custom_terrain_meta = {
+            "enabled": True,
+            "category": ct_config.category,
+            "difficulty": float(ct_config.difficulty),
+            "terrain_config_path": ct_config.terrain_config_path,
+            "arena_half_size_xy": float(ct_config.arena_half_size_xy),
+            "seed": int(ct_config.seed),
+            "spawn_margin": float(ct_config.spawn_margin),
+            "compensate_feet_phase": bool(ct_config.compensate_feet_phase),
+            "max_height_m": float(env.terrain_meta["max_height_m"]),
+        }
+        print(
+            f"[+] Custom procedural terrain injected: category={ct_config.category}, "
+            f"d={ct_config.difficulty:.2f}, arena={2*ct_config.arena_half_size_xy:.0f}m x "
+            f"{2*ct_config.arena_half_size_xy:.0f}m, max_h={env.terrain_meta['max_height_m']:.2f}m",
+            flush=True,
+        )
 
     if use_multiskill:
         ms_config = MultiSkillConfig.from_dict(ms_cfg_section)
@@ -355,6 +396,7 @@ def train_m1_playground_ppo(
         "model_id": "M1",
         "timestamp": datetime.now().isoformat(),
         "env_info": env_info,
+        "custom_terrain": custom_terrain_meta,
         "multiskill": ms_cfg_section if use_multiskill else {"enabled": False},
         "warm_start": {
             "enabled": restore_params is not None,
