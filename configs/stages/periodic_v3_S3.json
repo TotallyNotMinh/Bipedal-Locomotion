@@ -1,0 +1,44 @@
+{
+  "id": "S3",
+  "profile": "periodic_v3",
+  "description": "Mo chay 1.8-2.5 m/s, giu di v3.2 run: loose tracking sigma (0.25/0.2); precision is enforced by the curriculum gate. Yaw kernel 0.08 was tried in S2 blocks 11-12 and reverted (yaw 0.37->0.39 rad/s only, gate 5->3 passes). v3.3 (2026-12-05): S3 block1 ran as a fast walk (flight 0.006, DS 0.15 at 2 m/s); flight_gain 5 and run_ds_cost 2 make a real run pay, and pelvis height no longer zeroes in flight. v3.4 (2026-12-05 16:50): blocks 3-4 cut DS 0.15->0.075 but flight stayed 0.008 (grounded run) and left0p3 regressed to 0.092; flight_gain 15 with track_lin gating, lateral share 0.3->0.4. 2026-12-05 18:50: block6 runs (flight 0.122, DS 0.009) but left0p3 under-speeds (0.24/0.3, err 0.081); tight sigma 0.15/0.25 now that the run exists (only tightens low speeds; sigma at 2 m/s goes 0.4->0.5).",
+  "mode_probabilities": {
+    "stand": 0.15,
+    "walk": 0.5,
+    "run": 0.35,
+    "hop": 0.0
+  },
+  "walk_speed_bins": [
+    [
+      0.1,
+      0.4
+    ],
+    [
+      0.4,
+      0.8
+    ],
+    [
+      0.8,
+      1.4
+    ]
+  ],
+  "walk_direction_probabilities": {
+    "forward": 0.4,
+    "backward": 0.2,
+    "lateral": 0.4
+  },
+  "walk_yaw_probability": 0.5,
+  "run_vx": [
+    1.4,
+    2.5
+  ],
+  "reset_noise": 0.5,
+  "lambda_style": 0.8,
+  "lambda_reg": 0.7,
+  "gait_overrides": {
+    "track_sigma_min": 0.15,
+    "track_sigma_gain": 0.25,
+    "flight_gain": 15.0,
+    "run_ds_cost": 2.0
+  }
+}

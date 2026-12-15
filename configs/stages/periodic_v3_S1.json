@@ -1,0 +1,35 @@
+{
+  "id": "S1",
+  "profile": "periodic_v3",
+  "description": "Dung + di cham, chu yeu phia truoc; co lui/ngang toc do thap (v3.1) Uses the v3.0 tracking sigma (min 0.25, gain 0.2): the v3.1 tight sigma gave almost no gradient away from standing when training from scratch (blocks 1-2 stood still under 0.5 m/s). S2+ keep the tight v3.1 sigma.",
+  "mode_probabilities": {
+    "stand": 0.4,
+    "walk": 0.6,
+    "run": 0.0,
+    "hop": 0.0
+  },
+  "walk_speed_bins": [
+    [
+      0.1,
+      0.3
+    ],
+    [
+      0.3,
+      0.6
+    ]
+  ],
+  "walk_direction_probabilities": {
+    "forward": 0.7,
+    "backward": 0.15,
+    "lateral": 0.15
+  },
+  "reset_noise": 0.0,
+  "lambda_style": 0.3,
+  "lambda_reg": 0.2,
+  "walk_backward_max": 0.3,
+  "walk_lateral_max": 0.3,
+  "gait_overrides": {
+    "track_sigma_min": 0.25,
+    "track_sigma_gain": 0.2
+  }
+}

@@ -2,10 +2,15 @@
 __pycache__/
 *.py[cod]
 *$py.class
+.pytest_cache/
 
-# Experiment outputs, logs and checkpoints
+# Experiment outputs, logs, checkpoints and videos (large; keep locally or publish as release assets)
+runs/
 results/
+backups/
 *.bin
+*.npz
+*.mp4
 
 # Claude local settings
 .claude/

@@ -1,0 +1,29 @@
+{
+  "id": "S1_pilotC_full_reset",
+  "profile": "periodic_v3",
+  "description": "Pilot C: S1 voi reset nhieu day du nhu upstream",
+  "mode_probabilities": {
+    "stand": 0.4,
+    "walk": 0.6,
+    "run": 0.0,
+    "hop": 0.0
+  },
+  "walk_speed_bins": [
+    [
+      0.1,
+      0.3
+    ],
+    [
+      0.3,
+      0.6
+    ]
+  ],
+  "walk_direction_probabilities": {
+    "forward": 1.0,
+    "backward": 0.0,
+    "lateral": 0.0
+  },
+  "reset_noise": 1.0,
+  "lambda_style": 0.3,
+  "lambda_reg": 0.2
+}

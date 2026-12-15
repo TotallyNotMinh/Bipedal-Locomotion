@@ -1,287 +1,173 @@
-# Adaptive Humanoid Locomotion with Temporal Context and Procedural Terrain Curriculum
+# Human-like Locomotion for the Unitree G1 — Gait-Clock Curriculum (periodic_v3)
 
-> **Robot:** Unitree G1 (23-DOF Humanoid) · **Simulation:** MuJoCo Playground / MJX (JAX)  
-> **RL Algorithm:** PPO with Causal Temporal Context · **Compute:** Dual NVIDIA Tesla T4 (Kaggle) / AWS A10G
+Train a single MLP policy for the **Unitree G1 humanoid (29 actuators)** that stands, walks in all
+directions, turns, runs with a real flight phase, and stands and hops on **one leg** — with
+human-like timing and posture, without motion capture.
 
----
+> **Simulation:** MuJoCo Playground / MJX (JAX) · **RL:** Brax PPO, asymmetric actor–critic
+> · **Policy:** MLP 512-256-128 · **Hardware used:** one RTX 5060 Ti 16 GB
 
-## 1. Environment Description
-
-This project trains a **Unitree G1 humanoid robot** to achieve stable, adaptive planar locomotion across diverse, challenging terrains and changing contact dynamics.
-
-### Robot & Actuation Specification
-- **Robot:** Unitree G1 humanoid robot ($\approx 35\text{ kg}$, $1.3\text{ m}$ height).
-- **Degrees of Freedom:** 23 actuated revolute joints across legs, waist, and arms.
-- **Simulation Frequency:** $500\text{ Hz}$ physics simulation timestep ($dt = 0.002\text{ s}$).
-- **Policy Control Rate:** $50\text{ Hz}$ policy execution rate ($\Delta t = 0.02\text{ s}$).
-
-### POMDP Formulation & Observation Contract
-In real-world deployment, physical parameters such as ground friction $\mu$, contact geometry, and mass distribution are **latent** (not directly observable). We formulate humanoid locomotion as a Partially Observable Markov Decision Process (POMDP):
-
-- **Proprioceptive Observation Vector ($o_t \in \mathbb{R}^{58}$):**
-  - Base angular velocity ($\omega_x, \omega_y, \omega_z \in \mathbb{R}^3$)
-  - Projected gravity vector ($g \in \mathbb{R}^3$)
-  - Target velocity commands ($v_x^{\text{cmd}}, v_y^{\text{cmd}}, \omega_z^{\text{cmd}} \in \mathbb{R}^3$)
-  - Joint positions ($q_t - q_{\text{default}} \in \mathbb{R}^{23}$)
-  - Joint velocities ($\dot{q}_t \in \mathbb{R}^{23}$)
-- **Action Space ($a_t \in \mathbb{R}^{23}$):**
-  - Continuous PD target joint position offsets added to default nominal standing pose.
-
-### Evaluated Model Architectures (M1–M4)
-| Model ID | Policy Input | Architecture | Scientific Role |
-|:---:|:---|:---|:---|
-| **M1** | Current observation $o_t$ | Standard MLP | Baseline without temporal context |
-| **M2** | Current observation $o_t$ | Capacity-Matched MLP | Control for parameter count |
-| **M3** | $[o_t, h_t]$ where $h_t = \{(o_{t-k}, a_{t-k}), \dots\}$ | PPO with History Stacking | Evaluates explicit short-term causal history |
-| **M4** | $[o_t, z_t]$ where $z_t = f_\phi(h_t)$ | PPO with Learned History Encoder | Evaluates learned latent temporal representation |
+The robot's gait comes from a **per-foot gait clock** (periodic reward composition): each command
+mode (stand / walk / run / single-leg stand / single-leg hop) sets when each foot should be on the
+ground and how high it should swing. A gate-driven curriculum (S1 → S4) trains the skills in order,
+and every stage must keep passing all earlier stages' tests.
 
 ---
 
-## 2. Procedural Diverse Terrain & Depth Map Analysis
+## Current status
 
-The training environment generates a reproducible singular heightfield arena ($80\text{ m} \times 80\text{ m}$, $8\text{ cm}$ horizontal cell resolution). Terrains are organized into 5 difficulty levels with **continuous difficulty scaling $d \in [0, 1]$**.
+| Stage | Skill | Status | Highlights |
+|---|---|---|---|
+| **S1** | Stand, walk forward | ✅ passed | — |
+| **S2** | Walk forward / backward / sideways, turn | ✅ passed | 1 s-averaged velocity error 0.03–0.07 m/s |
+| **S3** | Run 1.4–2.5 m/s | ✅ passed | 2.0 m/s run with ~28 % flight, ~0.6 % double support |
+| **S4** (final) | Single-leg stand and hop (each foot), higher steps for stairs | 🟡 10 / 12 tests | Right foot: stands still, hops **18 cm**. Left foot: hops 10 cm, stands with 2.8 % touch-downs (limit 2 %) |
 
-### Top-Down Depth Maps of All Singular Terrains at Maximum Difficulty ($d=1.0$)
+All S1–S3 tests still pass at S4 (retention), with walking steps ~12 cm and running steps ~16 cm.
+Backward walking reaches ~1.0 m/s (trained to 0.6 m/s).
 
-Each environment instance is generated using **one singular terrain category** (with dimensions $80\text{ m} \times 80\text{ m}$, $8\text{ cm}$ resolution). The figure below shows the top-down elevation depth maps (in meters) for all five terrain categories generated at maximum difficulty ($d=1.0$):
-
-![All Terrain Categories at Max Difficulty](assets/terrain_all_categories_depth.png)
-
-### Terrain Category Specifications
-
-| Level | Category | Generation Method | Max Difficulty ($d=1.0$) Characteristics | Training Heading Rule |
-|:---:|:---|:---|:---|:---:|
-| **Level 0** | **Flat Ground** | Constant elevation ($0.0\text{ m}$) | Strictly flat ground ($0.0\text{ m}$). Used for baseline nominal walking. | Omnidirectional |
-| **Level 1** | **Gentle Slopes** | Linear elevation gradient | Slopes up to $10.2^\circ$ ($0.18$ gradient, elevation rise across $80\text{ m}$). | Uphill |
-| **Level 2** | **Rolling Hills** | Multi-octave continuous harmonic waves / Gaussian hills | Undulating peaks and valleys with amplitude up to $0.40\text{ m}$ ($0.80\text{ m}$ peak-to-trough). | Omnidirectional |
-| **Level 3** | **Rough Terrain** | High-frequency stepped random noise | Stepped terrain blocks with noise amplitude up to $\pm 0.10\text{ m}$ ($20\text{ cm}$ vertical variance). | Omnidirectional |
-| **Level 4** | **Steep Slopes & Obstacles** | Procedural ramps, stairs, and stepping stone platforms | Steep ramps up to $19.3^\circ$ ($0.35$ gradient) and obstacle platforms up to $0.25\text{ m}$ height. | **Strictly Uphill** ($\vec{v} \cdot \hat{u} > 0$) |
+Details of every reward term, each stage's settings, and every fix made along the way:
+**[docs/REWARD_AND_CURRICULUM.md](docs/REWARD_AND_CURRICULUM.md)**.
 
 ---
 
-## 3. Adaptive Sequential Curriculum with Continuous Prerequisite Health Check
-
-The environment operates on **ONE singular terrain category for each rollout**, starting with strictly $0.0\%$ spawn probability on harder terrains and advancing sequentially:
+## Repository layout
 
 ```text
-[Level 0: Flat] ──► [Level 1: Gentle Slopes] ──► [Level 2: Rolling Hills] ──► [Level 3: Rough Terrain] ──► [Level 4: Steep Slopes & Obstacles]
-       ▲                      ▲                         ▲                         ▲                         ▲
-       └──────────────────────┴─────────────────────────┴─────────────────────────┴─────────────────────────┘
-                               All Preceding Stages Must Maintain ≥ 90% Success Rate
+.
+├── src/envs/
+│   ├── g1_v3.py                 # G1 environment for periodic_v3: commands, modes, gait clock, observations
+│   ├── periodic_v3_reward.py    # The reward (all terms, GaitConfig, gait schedule) — pure JAX
+│   ├── g1_m1.py                 # Base G1 env (M1 baseline), evaluation rollout (evaluate_trial)
+│   └── …                        # Terrain / humanlike-v2 / campaign code from earlier work
+├── scripts/
+│   ├── run_v3_curriculum.py     # Curriculum supervisor: trains blocks, runs gate tests, promotes stages
+│   ├── train_kaggle.py          # Single training block or a single evaluation (--eval-only)
+│   ├── probe_v3_policy.py       # Gait audit of a checkpoint (cadence, flight, double support, …)
+│   ├── render_v3_videos.py      # MP4 videos of every block / stage
+│   ├── expand_obs_checkpoint.py # Add zero-weight inputs to a checkpoint (used for S4 lift inputs)
+│   ├── auto_probe_blocks.sh     # Probe each new S4 block automatically
+│   └── …                        # Terrain viewer, campaign runner, older tools
+├── configs/
+│   ├── stages/periodic_v3_S1…S4.json   # Per-stage command mix, sampling and reward overrides
+│   └── terrain.yaml                    # Procedural terrain (earlier terrain work)
+├── tests/                       # pytest suite (reward, env, trainer, terrain, campaign)
+├── docs/                        # Design notes, training plans (Vietnamese), Kaggle guide, reward doc
+├── notebooks/                   # Kaggle notebooks for the M1 baseline
+├── assets/                      # Terrain depth-map figure
+├── requirements-m1.in / .txt    # Pinned dependencies (Python 3.12)
+└── setup_m1_kaggle.sh           # Creates the pinned environment and fetches the G1 assets
 ```
 
-```text
-PPO Training Rollouts (Singular Terrain per Environment)
-        │
-        ▼
-Episode Performance Metrics (Tracked Per Category) ──► [Success Rate, Fall Rate, Distance]
-        │
-        ▼
-Continuous Prerequisite Health Check
-        │
-        ├─► All Prerequisites Healthy (≥ 90%) & Frontier Mastered (d=1.0 with Patience):
-        │     🎓 UNLOCK NEXT STAGE (e.g. flat ──► gentle_slopes ──► rolling_hills ...)
-        │
-        ├─► Normal Operation (Frontier Focus + Exponential Retention):
-        │     Frontier gets 40–70% focus; unlocked earlier stages retain small anchors (≥ 5%)
-        │
-        └─► Prerequisite Health Failure (Any stage j < K drops < 90% for patience window):
-              ⚠️  TARGETED INTERVENTION:
-                  - 75% focus immediately shifts to the failing prerequisite
-                  - 25% anchor remains on other unlocked stages (prevents forgetting them)
-                  - Once restored (≥ 90% with confirmation patience) ──► Normal training resumes!
-```
-
-### Key Curriculum Rules:
-1. **Zero Initial Spawn Rate for Higher Terrains:**
-   - At step 0, Levels 1 through 4 have **strictly 0.0% spawn probability**.
-   - A stage only unlocks when **all preceding prerequisite stages maintain $\ge 90\%$ success**.
-2. **Continuous Prerequisite Health Check:**
-   - The curriculum continuously monitors rolling success rates across all unlocked stages.
-   - If an earlier skill degrades (e.g. slopes drop to $82\%$ while training on rolling hills), the policy does not continue blindly forward.
-3. **Targeted Intervention (Anti-Catastrophic Forgetting):**
-   - When a prerequisite drops below $90\%$, **$75\%$ of rollouts immediately shift to reinforce the failing prerequisite**.
-   - Crucially, the remaining **$25\%$ is split among the other unlocked stages as retention anchors**—preventing the policy from forgetting higher skills during the recovery period.
-4. **Patience Hysteresis (Eliminates Flickering):**
-   - Configurable patience windows prevent high-frequency distribution oscillation:
-     - `intervention_patience: 3` (must sustain failure for 3 consecutive checks before shifting distribution).
-     - `recovery_patience: 3` (must sustain recovery for 3 consecutive checks before exiting intervention).
-     - `promotion_patience: 25` (must sustain mastery at $d=1.0$ before unlocking the next stage).
-5. **Steep Slopes Uphill Constraint:**
-   - On Level 4 (`steep_slopes_obstacles`), velocity commands $\vec{v}_{\text{cmd}}$ strictly satisfy $\vec{v}_{\text{cmd}} \cdot \hat{u} > 0$ ($\theta_{\text{heading}} \in [-45^\circ, +45^\circ]$), guaranteeing upward progression while allowing natural lateral foot placement.
-
-## 4. Terrain Generator Usage Guide
-
-The procedural terrain generator is modular and can be used as a standalone Python library, configured via YAML, or integrated directly into RL training loops and MuJoCo simulation scenes.
-
-### Quickstart (Python API)
-
-You can generate any terrain category programmatically in a few lines of Python:
-
-```python
-import yaml
-from src.envs.terrain import TerrainGenerator
-from src.envs.terrain_utils import export_heightfield_to_mujoco_asset
-
-# 1. Load configuration (or pass an empty dict for defaults)
-with open("configs/terrain.yaml", "r") as f:
-    config = yaml.safe_load(f)
-
-generator = TerrainGenerator(config)
-
-# 2. Generate a singular terrain arena
-# Categories: 'flat', 'gentle_slopes', 'rolling_hills', 'rough_terrain', 'steep_slopes_obstacles'
-arena = generator.generate(
-    category="rolling_hills",
-    difficulty=0.75,  # Continuous difficulty d in [0.0, 1.0]
-    seed=42,          # Deterministic seed for exact reproducibility
-)
-
-# 3. Inspect properties
-print(f"Arena size:       {arena.size_x}m x {arena.size_y}m")
-print(f"Height grid:      {arena.heights.shape} (dtype: {arena.heights.dtype})")
-print(f"Elevation range:  [{arena.min_height:.2f}m, {arena.max_height:.2f}m]")
-print(f"Uphill vector:    {arena.uphill_direction}")
-
-# 4. Export to MuJoCo <hfield> binary asset
-bin_path, hfield_attrs = export_heightfield_to_mujoco_asset(
-    arena=arena,
-    output_dir="results/terrain_assets",
-    asset_name="g1_rolling_hills_hfield",
-)
-print(f"Asset exported to: {bin_path}")
-print(f"MuJoCo XML size attribute: {hfield_attrs['size']}")
-```
+Not in the repository (see `.gitignore`): `runs/` (checkpoints, logs, videos — ~2 GB),
+`results/`, `backups/`.
 
 ---
 
-### Configuration Reference (`configs/terrain.yaml`)
+## Setup
 
-Every aspect of the terrain and curriculum is adjustable via `configs/terrain.yaml`:
-
-```yaml
-terrain:
-  seed: 42
-  arena_size:
-    x: 80.0             # Forward / uphill length (meters)
-    y: 80.0             # Lateral width (meters)
-  horizontal_scale: 0.08 # Grid resolution: 8 cm per cell (1000x1000 points)
-  vertical_scale: 0.002  # Height quantization (2 mm)
-  border_size: 4.0      # Boundary buffer (meters)
-
-  # Safe spawn zone (ensures >65m unobstructed forward travel)
-  spawn_zone:
-    x_min: 5.0
-    x_max: 12.0
-    y_min: 25.0
-    y_max: 55.0
-
-  # Continuous difficulty parameters (d in [0, 1]) per category
-  categories:
-    gentle_slopes:
-      slope_min: 0.04   # ~2.3 deg at d=0
-      slope_max: 0.18   # ~10.2 deg at d=1
-    rolling_hills:
-      amplitude_min: 0.08 # 8 cm at d=0
-      amplitude_max: 0.40 # 40 cm at d=1
-      wavelength_min: 4.0
-      wavelength_max: 10.0
-    rough_terrain:
-      noise_amplitude_min: 0.02 # 2 cm at d=0
-      noise_amplitude_max: 0.10 # 10 cm at d=1
-    steep_slopes_obstacles:
-      steep_slope_min: 0.12     # ~6.8 deg at d=0
-      steep_slope_max: 0.35     # ~19.3 deg at d=1
-      obstacle_height_min: 0.06 # 6 cm obstacles at d=0
-      obstacle_height_max: 0.25 # 25 cm obstacles at d=1
-
-curriculum:
-  per_stage_window_size: 50
-  thresholds:
-    prerequisite_success_rate: 0.90 # Must sustain >= 90% across all unlocked stages
-    frontier_mastery_success_rate: 0.90
-  patience:
-    intervention_patience: 3  # Checks below 90% required before shifting distribution
-    recovery_patience: 3      # Checks >= 90% required before restoring normal focus
-    promotion_patience: 25    # Evaluations at d=1.0 required before unlocking next stage
-  intervention:
-    failing_stage_focus_prob: 0.75 # 75% focus to failing prerequisite
-    anchor_retention_prob: 0.25    # 25% anchor split among other unlocked stages
-```
-
----
-
-### Environment & RL Training Loop Integration
-
-In your training script, the `UnifiedG1TerrainEnv` automatically manages terrain generation, spawn placement, and curriculum progression:
-
-```python
-from src.envs.g1_terrain_env import UnifiedG1TerrainEnv, G1EnvConfig
-
-# 1. Initialize environment
-env_cfg = G1EnvConfig(
-    model_id="M3",                       # Policy architecture: M1, M2, M3, or M4
-    terrain_config_path="configs/terrain.yaml",
-    num_envs=4096,                       # Parallel vector environments
-    history_length=5,
-)
-env = UnifiedG1TerrainEnv(env_cfg)
-
-# 2. Reset and get safe spawn positions and uphill velocity commands
-obs = env.reset()
-spawns, headings = env.sample_spawn_positions(num_samples=4096)
-cmd_vx, cmd_vy, cmd_wz = env.sample_velocity_command()
-
-# 3. Step environment and advance curriculum
-# actions: (num_envs, 23), raw_obs: (num_envs, 58), dones: (num_envs,)
-policy_obs, info = env.step(actions, raw_obs, dones)
-
-# 4. Periodically update curriculum with episode metrics
-# If a stage graduation occurs or intervention triggers, the heightfield updates automatically
-curriculum_state = env.update_curriculum()
-print(f"Active Frontier: {curriculum_state['frontier_category']} | Difficulty: {curriculum_state['difficulties']}")
-```
-
----
-
-## 5. Manual 3D Inspection in MuJoCo
-
-Launch the interactive 3D graphical viewer to explore the procedural terrain:
+Python **3.12** and an NVIDIA GPU (CUDA 12) are required.
 
 ```bash
-# View the active singular terrain environment
-python scripts/view_terrain_mujoco.py
-
-# Inspect a specific terrain category at maximum difficulty (d=1.0)
-python scripts/view_terrain_mujoco.py --category steep_slopes_obstacles --difficulty 1.0
-
-# Inspect rolling hills
-python scripts/view_terrain_mujoco.py --category rolling_hills --difficulty 1.0
+# Creates a venv (default /tmp/m1-venv, override with M1_VENV), installs the pinned
+# requirements and fetches the pinned MuJoCo Menagerie G1 assets.
+M1_VENV=$HOME/.venvs/g1 bash setup_m1_kaggle.sh
+export PYTHON=$HOME/.venvs/g1/bin/python
 ```
 
-### Viewer Controls:
-- **Left click + drag:** Orbit 3D camera
-- **Right click + drag:** Pan camera across sub-terrains
-- **Scroll wheel:** Zoom in / out
-- **Spacebar:** Pause / unpause physical simulation
-- **Backspace:** Reset simulation state
+Recommended environment variables for every command below:
+
+```bash
+export MUJOCO_GL=egl XLA_PYTHON_CLIENT_PREALLOCATE=false \
+       JAX_COMPILATION_CACHE_DIR=$HOME/.cache/jax \
+       XLA_FLAGS="--xla_gpu_enable_split_k_autotuning=false --xla_gpu_enable_triton_gemm=false"
+```
 
 ---
 
-## 6. Running on Kaggle (Dual NVIDIA Tesla T4)
+## Training
 
-Follow `KAGGLE_GUIDE.md` to set up and train on Kaggle:
+### Run the curriculum
 
-1. **Notebook Settings:** Accelerator: `GPU T4 x2`, Internet: `ON`.
-2. **Setup Script:**
-   ```bash
-   !bash setup_kaggle.sh
-   ```
-3. **Verify Dual-GPU Sharding & Throughput:**
-   ```bash
-   !python scripts/benchmark_gpu.py --batch-size 4096 --steps 500
-   ```
-4. **Launch Training:**
-   ```bash
-   !python scripts/train_kaggle.py --model M3 --terrain-config configs/terrain.yaml --num-envs 4096 --history-len 5
-   ```
+```bash
+$PYTHON -u scripts/run_v3_curriculum.py \
+  --run-dir runs/my_run --start-stage S1 \
+  --gamma 0.97 --seed 42 --max-blocks 30 --patience 8
+```
+
+- Each **block** is 49,152,000 environment steps (8192 envs, ~40 min on an RTX 5060 Ti),
+  warm-started from the previous block, followed by the gate tests (~35 min).
+- Progress is saved in `<run-dir>/state.json`; `<run-dir>/curriculum.log` has one line per test.
+- **Pause:** create `<run-dir>/STOP` — the supervisor halts after the current block's tests.
+  **Resume:** delete `STOP` and run the same command again; it continues from `state.json`.
+- A stage stops "without passing" after `--patience` blocks without improvement or at
+  `--max-blocks`; resume by clearing `stopped` in `state.json`.
+
+### Evaluate, audit, render
+
+```bash
+# One gate-style evaluation (100 trials × 20 s) of a checkpoint
+$PYTHON scripts/train_kaggle.py --eval-only --require-gpu \
+  --restore <checkpoint_dir> --v3-stage configs/stages/periodic_v3_S4.json \
+  --eval-command 0 0 0 --eval-mode hop_left --output-dir /tmp/eval_hop_left
+
+# Gait audit (cadence, flight, double support, clearance, …); --dump saves per-step arrays
+$PYTHON scripts/probe_v3_policy.py --checkpoint <checkpoint_dir> \
+  --stage configs/stages/periodic_v3_S4.json --cases hop_l hop_r run2p0 --out /tmp/probe
+
+# Videos of every finished block, one file per block and per stage
+$PYTHON scripts/render_v3_videos.py --run-dir runs/my_run --out-dir runs/my_run/videos
+```
+
+`--eval-mode` options: `stand`, `walk`, `run`, `hop`, `stand_left`, `stand_right`, `hop_left`,
+`hop_right` (single-leg names give the **support** foot).
+
+---
+
+## How a stage passes (gate tests)
+
+Each test runs 100 episodes of 20 s with a fixed command. A stage passes when **all** of its
+tests and all earlier stages' tests pass:
+
+- **Survival** ≥ 90 % of episodes.
+- **Velocity error** of the **1 s-averaged** velocity ≤ max(0.08, 0.2 × |command|) m/s
+  (averaging over one gait cycle ignores normal sway within a stride).
+- **Gait requirements** for specific tests:
+
+| Test | Requirement |
+|---|---|
+| Run 2.0 m/s | flight ≥ 10 %, double support ≤ 5 % |
+| Stand on left / right foot | raised foot touching ≤ 2 % |
+| Hop on left / right foot | flight ≥ 25 %, raised foot touching ≤ 5 %, hop height ≥ 10 cm |
+
+| Stage | Tests added |
+|---|---|
+| S1 | stand, walk 0.2, walk 0.5 m/s |
+| S2 | walk 1.0, backward 0.4, sideways 0.3 m/s, walk 0.3 + turn 0.5 rad/s |
+| S3 | run 2.0 m/s |
+| S4 | stand left, stand right, hop left, hop right |
+
+---
+
+## Policy inputs and outputs
+
+- **Actor input (106):** pelvis velocity, gyro, gravity direction, command (vx, vy, yaw rate),
+  29 joint angles, 29 joint velocities, last action, gait-clock phase (cos/sin of each foot),
+  and **3 single-leg inputs** (lift left, lift right, single-leg hop) added in S4.
+- **Critic input (224):** actor input plus privileged state (contacts, foot forces, torques, …).
+- **Output (29):** joint position targets for all actuators.
+
+The S4 inputs were added to an existing checkpoint with `scripts/expand_obs_checkpoint.py`
+(zero weights for the new inputs, so behaviour is unchanged at the start).
+
+---
+
+## Tests
+
+```bash
+$PYTHON -m pytest -q tests/test_periodic_v3_reward.py tests/test_g1_v3_env.py tests/test_m1_trainer.py
+```
+
+The reward tests check each design decision (for example: a run beats a fast walk, a real hop
+beats standing still, a skip off the raised foot earns no flight bonus).
+

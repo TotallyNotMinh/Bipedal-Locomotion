@@ -1,0 +1,13 @@
+# Resolve for Python 3.12 with: uv pip compile --python-version 3.12 requirements-m1.in -o requirements-m1.txt
+playground @ git+https://github.com/google-deepmind/mujoco_playground.git@124a73fa3303f75a62f8fe04d329b829ed0ebdfb
+jax[cuda12]==0.6.2
+brax==0.14.2
+flax==0.10.7
+optax==0.2.6
+orbax-checkpoint==0.11.23
+mujoco==4.0.1
+mujoco-mjx==4.0.1
+numpy==2.2.6
+scipy==1.15.3
+pytest==8.4.2
+pyyaml==6.0.3

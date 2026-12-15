@@ -1,111 +1,395 @@
-"""Kaggle Dual-T4 Training Entrypoint for Unitree G1 Locomotion.
+#!/usr/bin/env python3
+"""Train and evaluate Unitree G1 M1 with Brax PPO."""
 
-Optimized for 2x NVIDIA Tesla T4 (16GB VRAM each).
-Supports:
-- Model selection: M1 (Baseline), M2 (Large MLP), M3 (History Stacking), M4 (Encoder)
-- Procedural multi-terrain heightfield integration
-- Multi-device sharded rollouts via JAX
-"""
-
-import os
-import sys
 import argparse
+import functools
+import hashlib
+import importlib.metadata
+import json
+import logging
+import math
+import os
 from pathlib import Path
+import sys
+import time
+from unittest.mock import patch
 
-# Configure XLA memory management before JAX imports
-os.environ["XLA_PYTHON_CLIENT_PREALLOCATE"] = "false"
-os.environ["XLA_PYTHON_CLIENT_MEM_FRACTION"] = "0.85"
-os.environ["TF_FORCE_GPU_ALLOW_GROWTH"] = "true"
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault('XLA_PYTHON_CLIENT_PREALLOCATE', 'false')
+NETWORK = dict(policy_hidden_layer_sizes=(256, 256), value_hidden_layer_sizes=(256, 256),
+               policy_obs_key='state', value_obs_key='state')
+PROFILES = ('reference', 'humanlike', 'periodic_v3')
+V3_DEFAULT_STAGE = ROOT / 'configs/stages/periodic_v3_S1.json'
 
-try:
-    import jax
-    import jax.numpy as jnp
-except ImportError:
-    jax = None
-    jnp = None
-import numpy as np
 
-from src.envs.terrain import TerrainGenerator
-from src.envs.terrain_utils import export_heightfield_to_mujoco_asset
-from src.envs.g1_terrain_env import UnifiedG1TerrainEnv, G1EnvConfig
+def network_spec(policy_hidden=None, value_hidden=None, value_obs_key=None):
+    spec = dict(NETWORK)
+    if value_obs_key is not None:
+        spec['value_obs_key'] = value_obs_key
+    if policy_hidden is not None:
+        spec['policy_hidden_layer_sizes'] = tuple(int(x) for x in policy_hidden)
+    if value_hidden is not None:
+        spec['value_hidden_layer_sizes'] = tuple(int(x) for x in value_hidden)
+    for key in ('policy_hidden_layer_sizes', 'value_hidden_layer_sizes'):
+        if not spec[key] or min(spec[key]) <= 0:
+            raise ValueError(f'{key} must be nonempty positive integers')
+    return spec
+
+
+def m1_network_factory(spec=None):
+    from brax.training.agents.ppo import networks
+    from jax.nn.initializers import lecun_uniform
+
+    # Brax 0.14.2's config loader rejects the default null initializer.
+    # The tanh-normal network doesn't use this separate mean initializer.
+    # The policy head has 2 x action_size outputs (tanh-normal loc and scale).
+    return functools.partial(networks.make_ppo_networks, **(spec or NETWORK), mean_kernel_init_fn=lecun_uniform)
+
+
+def parse_args():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--model', choices=['M1'], default='M1')
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument('--smoke', action='store_true', help='Two real PPO updates and short checkpoint evaluation')
+    mode.add_argument('--eval-only', action='store_true', help='Run fixed-command evaluation on --restore')
+    p.add_argument('--steps', type=int, help='Exact new policy decisions')
+    p.add_argument('--terrain', choices=['flat', 'mixed'], default='flat')
+    p.add_argument('--stage-config', type=Path, help='Campaign stage JSON: real command/terrain curriculum')
+    p.add_argument('--reward-profile', choices=PROFILES, default=None,
+                   help='Default reference, or inherit recorded profile from --restore')
+    p.add_argument('--v3-stage', type=Path, help='periodic_v3 stage JSON (sampler, curriculum, reset noise)')
+    p.add_argument('--eval-mode', choices=['stand', 'walk', 'run', 'hop', 'stand_left', 'stand_right',
+                                           'hop_left', 'hop_right'],
+                   help='periodic_v3 evaluation gait mode; default inferred from --eval-command')
+    p.add_argument('--policy-hidden', type=int, nargs='+', help='Actor hidden sizes, e.g. 512 256 128')
+    p.add_argument('--value-hidden', type=int, nargs='+', help='Critic hidden sizes, e.g. 512 256 128')
+    p.add_argument('--privileged-critic', action='store_true',
+                   help='periodic_v3: critic reads privileged_state (actor keeps the 103-dim state)')
+    p.add_argument('--gamma', type=float, help='Discount; default 0.99 for periodic_v3, else 0.97')
+    p.add_argument('--entropy-cost', type=float, default=0.005)
+    p.add_argument('--unroll-length', type=int, default=20)
+    p.add_argument('--update-epochs', type=int, default=4)
+    p.add_argument('--log-training-metrics', action='store_true',
+                   help='Log Brax episode metrics (returns, reward terms) to metrics.jsonl')
+    p.add_argument('--terrain-config', type=Path, default=ROOT / 'configs/terrain.yaml')
+    p.add_argument('--difficulty', type=float, default=0.25, help='Fixed mixed-terrain difficulty [0,1]')
+    p.add_argument('--eval-category', help='Evaluate one category; defaults to all in mixed eval')
+    p.add_argument('--eval-command', nargs=3, type=float, metavar=('VX', 'VY', 'YAW'),
+                   help='Evaluation velocity command; default 0.5 0 0')
+    p.add_argument('--eval-world', action='store_true', help='Interpret VX,VY in world coordinates (mixed eval, zero yaw)')
+    p.add_argument('--num-envs', type=int, default=512)
+    p.add_argument('--num-minibatches', type=int, default=8)
+    p.add_argument('--checkpoints', type=int, default=10)
+    p.add_argument('--devices', type=int, choices=(1, 2), default=1)
+    p.add_argument('--seed', type=int, default=42)
+    p.add_argument('--require-gpu', action='store_true')
+    p.add_argument('--restore', type=Path, help='Checkpoint directory; warm start, not full optimizer resume')
+    p.add_argument('--output-dir', type=Path, required=True, help='New or empty directory')
+    a = p.parse_args()
+    if a.stage_config is not None:
+        try:
+            stage = json.loads(a.stage_config.read_text())
+            if not isinstance(stage, dict) or not isinstance(stage.get('id'), str) or \
+                    stage.get('terrain') not in ('flat', 'mixed') or not isinstance(stage.get('command'), dict):
+                raise ValueError('stage config requires id, flat|mixed terrain and command object')
+        except (OSError, ValueError) as exc:
+            p.error(f'Invalid --stage-config: {exc}')
+        if a.reward_profile not in (None, 'humanlike'):
+            p.error('--stage-config requires the humanlike reward profile')
+        a.terrain = stage['terrain']
+        a.reward_profile = 'humanlike'
+        if stage.get('terrain_config_path'):
+            a.terrain_config = Path(stage['terrain_config_path'])
+    if a.v3_stage is not None and a.reward_profile not in (None, 'periodic_v3'):
+        p.error('--v3-stage requires --reward-profile periodic_v3')
+    if a.v3_stage is not None:
+        a.reward_profile = 'periodic_v3'
+    if a.privileged_critic and a.reward_profile != 'periodic_v3':
+        p.error('--privileged-critic requires periodic_v3')
+    if a.eval_mode and not a.eval_only:
+        p.error('--eval-mode requires --eval-only')
+    if a.gamma is not None and not 0 < a.gamma < 1:
+        p.error('--gamma must be in (0, 1)')
+    if a.unroll_length <= 0 or a.update_epochs <= 0 or not a.entropy_cost >= 0:
+        p.error('--unroll-length/--update-epochs must be positive, --entropy-cost nonnegative')
+    if a.eval_only and a.restore is None:
+        p.error('--eval-only requires --restore')
+    if not (a.eval_only or a.smoke or a.steps):
+        p.error('provide --steps, --smoke, or --eval-only')
+    if (a.smoke or a.eval_only) and a.steps is not None:
+        p.error('--steps is for regular training only')
+    if not 0 <= a.seed < 2**32:
+        p.error('--seed must be an unsigned 32-bit integer')
+    if not 0 <= a.difficulty <= 1:
+        p.error('--difficulty must be in [0,1]')
+    if a.eval_category and not (a.eval_only and a.terrain == 'mixed'):
+        p.error('--eval-category requires --eval-only --terrain mixed')
+    if a.eval_command and (not a.eval_only or not all(math.isfinite(x) for x in a.eval_command)):
+        p.error('--eval-command requires --eval-only and three finite values')
+    if a.eval_world and (not a.eval_only or a.terrain != 'mixed' or (a.eval_command and a.eval_command[2] != 0)):
+        p.error('--eval-world requires mixed evaluation with zero yaw')
+    return a
+
+
+def gate_report(lengths, errors, horizon):
+    trials = len(lengths)
+    if not trials or len(errors) != trials:
+        raise ValueError('Need matching nonempty trial results')
+    survivors = int(sum(int(x) == horizon for x in lengths))
+    error = math.fsum(float(x) for x in errors) / trials
+    return {'trials': trials, 'horizon_steps': horizon, 'survivals': survivors,
+            'survival_rate': survivors / trials, 'mean_tracking_error_mps': error,
+            'passed': trials == 100 and horizon == 1000 and survivors >= 90 and error < 0.25}
+
+
+def write_json(path, data):
+    path.write_text(json.dumps(data, indent=2, allow_nan=False) + '\n')
+
+
+def checkpoint_sha256(path):
+    digest = hashlib.sha256()
+    for file in sorted(path.rglob('*')):
+        if file.is_file():
+            with file.open('rb') as f:
+                digest.update(file.relative_to(path).as_posix().encode() + b'\0')
+                digest.update(hashlib.file_digest(f, 'sha256').digest())
+    return digest.hexdigest()
+
+
+def resolve_reward_profile(requested, restore, *, eval_only):
+    """Preserve recorded environment semantics when reloading our checkpoints."""
+    recorded = None
+    if restore is not None:
+        metadata = restore.parent.parent / 'm1_config.json'
+        if metadata.is_file():
+            recorded = json.loads(metadata.read_text()).get('reward_profile', 'reference')
+            if recorded not in PROFILES:
+                raise ValueError(f'Unknown recorded reward profile: {recorded!r}')
+    if eval_only and requested is not None and recorded is not None and requested != recorded:
+        raise ValueError(f'Evaluation reward profile {requested!r} differs from checkpoint profile {recorded!r}')
+    return requested or recorded or 'reference'
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Train Unitree G1 Locomotion on Kaggle Dual-T4")
-    parser.add_argument("--model", type=str, default="M3", choices=["M1", "M2", "M3", "M4"],
-                        help="Policy architecture: M1, M2, M3, or M4")
-    parser.add_argument("--category", type=str, default=None,
-                        choices=["flat", "gentle_slopes", "rolling_hills", "rough_terrain", "steep_slopes_obstacles"],
-                        help="Singular terrain category for training")
-    parser.add_argument("--difficulty", type=float, default=0.0,
-                        help="Initial curriculum difficulty d in [0, 1]")
-    parser.add_argument("--terrain-config", type=str, default="configs/terrain.yaml",
-                        help="Path to terrain configuration YAML")
-    parser.add_argument("--num-envs", type=int, default=4096,
-                        help="Total parallel environments (sharded across GPUs)")
-    parser.add_argument("--history-len", type=int, default=5,
-                        help="Number of history timesteps (k)")
-    parser.add_argument("--seed", type=int, default=42,
-                        help="Master PRNG seed")
-    parser.add_argument("--output-dir", type=str, default="results/checkpoints",
-                        help="Checkpoint and logs output directory")
-    args = parser.parse_args()
+    args = parse_args()
+    run = args.output_dir.resolve()
+    restore = args.restore.resolve(strict=True) if args.restore else None
+    if restore is not None and not restore.is_dir():
+        raise SystemExit('--restore must be a Brax checkpoint directory')
+    try:
+        args.reward_profile = resolve_reward_profile(args.reward_profile, restore, eval_only=args.eval_only)
+    except (ValueError, OSError) as exc:
+        raise SystemExit(str(exc)) from exc
+    if run.exists() and any(run.iterdir()):
+        raise SystemExit(f'Refusing to overwrite a nonempty directory: {run}')
+    recorded = {}
+    if restore is not None and (restore.parent.parent / 'm1_config.json').is_file():
+        recorded = json.loads((restore.parent.parent / 'm1_config.json').read_text())
+    if args.reward_profile == 'periodic_v3':
+        if args.terrain != 'flat' or args.stage_config is not None:
+            raise SystemExit('periodic_v3 is a flat-terrain profile without --stage-config')
+        if args.v3_stage is None:
+            stage_path = recorded.get('v3_stage_path')
+            args.v3_stage = Path(stage_path) if stage_path and args.eval_only else V3_DEFAULT_STAGE
+    rec_net = recorded.get('network', {})
+    try:
+        network = network_spec(args.policy_hidden or rec_net.get('policy_hidden_layer_sizes'),
+                               args.value_hidden or rec_net.get('value_hidden_layer_sizes'),
+                               'privileged_state' if args.privileged_critic else rec_net.get('value_obs_key'))
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    gamma = args.gamma if args.gamma is not None else (0.99 if args.reward_profile == 'periodic_v3' else 0.97)
 
-    print("==================================================================")
-    print(" Unitree G1 Adaptive Locomotion Training (Kaggle Dual-T4)")
-    print("==================================================================")
+    import jax
+    import numpy as np
+    from brax.training.agents.ppo import checkpoint, losses, train
+    from mujoco_playground._src import mjx_env
+    from src.envs.g1_m1 import (EPISODE_LENGTH, FALL_ERROR_MPS, G1M1, evaluate_trial,
+                                training_wrapper, with_timeout_targets)
 
-    # 1. Device Inspection
-    if jax is not None:
-        devices = jax.devices()
-        print(f"[+] Active JAX Devices ({len(devices)}):")
-        for i, dev in enumerate(devices):
-            print(f"    GPU {i}: {dev.device_kind} (platform={dev.platform}, id={dev.id})")
+    logging.basicConfig(level=logging.INFO)
+    devices = jax.local_devices()
+    print('JAX devices:', devices, flush=True)
+    if args.require_gpu and devices[0].platform != 'gpu':
+        raise SystemExit('No GPU visible to JAX')
+    if len(devices) < args.devices:
+        raise SystemExit(f'Requested {args.devices} devices, found {len(devices)}')
+    mjx_env.ensure_menagerie_exists()
+    terrain_metadata = {'mode': args.terrain}
+    categories = [None]
+    stage = json.loads(args.stage_config.read_text()) if args.stage_config is not None else None
+    v3_stage = None
+    if args.reward_profile == 'periodic_v3':
+        from src.envs.g1_v3 import G1PeriodicV3, V3Stage
+        try:
+            v3_stage = V3Stage.from_dict(json.loads(args.v3_stage.read_text()))
+        except (OSError, ValueError, TypeError) as exc:
+            raise SystemExit(f'Invalid --v3-stage: {exc}') from exc
+        terrain_metadata['v3_stage'] = v3_stage.to_dict()
 
-        if len(devices) >= 2:
-            print(f"[✓] Dual-device sharding enabled: {args.num_envs // 2} envs per T4 GPU.")
-        else:
-            print(f"[!] Running on {len(devices)} device(s): {args.num_envs} envs per device.")
+        def make_env(command=None):
+            return G1PeriodicV3(v3_stage, fixed_command=command, fixed_mode=args.eval_mode)
+    elif stage is not None:
+        from src.envs.g1_campaign import make_campaign_env
+        terrain_config = None
+        if args.terrain == 'mixed':
+            import yaml
+            terrain_config = yaml.safe_load(args.terrain_config.read_text())
+            categories = stage['categories']
+            terrain_metadata.update(difficulty=stage.get('difficulty', 0.25), config=terrain_config)
+
+        def make_env(command=None):
+            return make_campaign_env(stage, terrain_config, fixed_command=command,
+                                     eval_category=args.eval_category)
+    elif args.terrain == 'mixed':
+        import yaml
+        from src.envs.g1_m1_terrain import G1TerrainM1
+
+        terrain_config = yaml.safe_load(args.terrain_config.read_text())
+        categories = terrain_config['terrain']['stages']
+        if args.eval_category and args.eval_category not in categories:
+            raise SystemExit(f'Unknown category: {args.eval_category}; choose from {categories}')
+        terrain_metadata.update(difficulty=args.difficulty, config=terrain_config)
+
+        def make_env(command=None):
+            return G1TerrainM1(terrain_config, args.difficulty, fixed_command=command,
+                               world_eval=args.eval_world, eval_category=args.eval_category,
+                               reward_profile=args.reward_profile)
     else:
-        print("[!] JAX not installed in current Python environment. Running in CPU/NumPy fallback mode.")
+        def make_env(command=None):
+            return G1M1(fixed_command=command, reward_profile=args.reward_profile)
 
-    # 2. Build Terrain and Export Heightfield
-    out_dir = Path(args.output_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
+    if not args.eval_only:
+        env = make_env()
+        n, mb, unroll, saves, epochs = (4, 2, 4, 2, 1) if args.smoke else (
+            args.num_envs, args.num_minibatches, args.unroll_length, args.checkpoints, args.update_epochs)
+        if min(n, mb, saves) <= 0 or n % (mb * args.devices):
+            raise SystemExit('num-envs must be positive and divisible by num-minibatches × devices')
+        steps = 2 * n * unroll if args.smoke else args.steps
+        quantum = n * unroll * saves
+        if steps <= 0 or steps % quantum:
+            raise SystemExit(f'--steps must be a positive multiple of {quantum:,}')
+        ppo = dict(num_timesteps=steps, num_envs=n, episode_length=EPISODE_LENGTH,
+                   action_repeat=1, batch_size=n // mb, unroll_length=unroll, num_minibatches=mb,
+                   num_updates_per_batch=epochs, num_evals=saves + 1, run_evals=False,
+                   num_resets_per_eval=0, seed=args.seed, learning_rate=3e-4, entropy_cost=args.entropy_cost,
+                   discounting=gamma, gae_lambda=0.95, clipping_epsilon=0.2, max_grad_norm=1.0,
+                   normalize_observations=True, normalize_observations_std_eps=1e-6,
+                   learning_rate_schedule='ADAPTIVE_KL', desired_kl=0.01,
+                   learning_rate_schedule_max_lr=3e-4,
+                   max_devices_per_host=args.devices, log_training_metrics=args.log_training_metrics)
+        run.mkdir(parents=True, exist_ok=True)
+        write_json(run / 'm1_config.json', {
+            'model': 'M1' if network == NETWORK else 'M1-capability', 'smoke': args.smoke, 'ppo': ppo,
+            'network': network, 'policy_output_dim': 2 * env.action_size,
+            'v3_stage_path': str(args.v3_stage.resolve()) if args.v3_stage is not None else None,
+            'v3_stage_sha256': hashlib.sha256(args.v3_stage.read_bytes()).hexdigest()
+                if args.v3_stage is not None else None,
+            'environment': env._config.to_dict(), 'foot_pair_friction': 1.0,
+            'actor_observation_dim': 103, 'action_dim': env.action_size,
+            'playground_commit': '124a73fa3303f75a62f8fe04d329b829ed0ebdfb',
+            'menagerie_commit': mjx_env.MENAGERIE_COMMIT_SHA,
+            'warm_start': str(restore) if restore else None,
+            'reward_profile': args.reward_profile,
+            'campaign_stage': stage,
+            'stage_config_sha256': hashlib.sha256(args.stage_config.read_bytes()).hexdigest()
+                if args.stage_config is not None else None,
+            'terrain': terrain_metadata,
+            'devices': [str(x) for x in devices[:args.devices]],
+            'dependencies': {name: importlib.metadata.version(name) for name in (
+                'playground', 'jax', 'brax', 'mujoco', 'mujoco-mjx', 'flax', 'orbax-checkpoint')},
+        })
+        start = time.monotonic()
 
-    print("\n[+] Generating singular terrain environment...")
-    env_cfg = G1EnvConfig(
-        model_id=args.model,
-        category=args.category,
-        difficulty=args.difficulty,
-        terrain_config_path=args.terrain_config,
-        num_envs=args.num_envs,
-        history_length=args.history_len,
-    )
-    env = UnifiedG1TerrainEnv(env_cfg)
+        def progress(step, metrics):
+            scalars = {k: float(np.asarray(v)) for k, v in metrics.items() if np.asarray(v).ndim == 0}
+            if not all(math.isfinite(x) for x in scalars.values()):
+                raise FloatingPointError(f'Non-finite PPO metrics at step {step}: {scalars}')
+            record = {'steps': int(step), 'elapsed_seconds': time.monotonic() - start, **scalars}
+            with (run / 'metrics.jsonl').open('a') as f:
+                f.write(json.dumps(record, allow_nan=False) + '\n')
+            print(json.dumps(record), flush=True)
 
-    hfield_bin, hfield_attrs = export_heightfield_to_mujoco_asset(
-        arena=env.terrain_arena,
-        output_dir=out_dir / "terrain_assets",
-        asset_name=f"g1_{env.terrain_arena.category}_hfield",
-    )
-    print(f"[✓] Singular terrain environment generated:")
-    print(f"    Category:   {env.terrain_arena.category}")
-    print(f"    Difficulty: d = {env.terrain_arena.difficulty:.2f}")
-    print(f"    Dimensions: {env.terrain_arena.size_x:.1f}m x {env.terrain_arena.size_y:.1f}m")
-    print(f"    Grid:       {hfield_attrs['nrow']} x {hfield_attrs['ncol']} points")
-    print(f"    Asset:      {hfield_bin}")
+        save_dir = run / 'checkpoints'
+        # Scope the adapter to this invocation; no site-packages edits.
+        with patch.object(losses, 'compute_ppo_loss', with_timeout_targets(losses.compute_ppo_loss)):
+            train.train(env, **ppo, network_factory=m1_network_factory(network),
+                        wrap_env_fn=training_wrapper, progress_fn=progress,
+                        save_checkpoint_path=str(save_dir), restore_checkpoint_path=str(restore) if restore else None)
+        restore = save_dir / f'{steps:012d}'
+        if not restore.is_dir():
+            raise RuntimeError(f'Final checkpoint missing: {restore}')
+        print(f'Checkpoint: {restore}', flush=True)
+        if not args.smoke:
+            return
 
-    # 3. Environment & Observation Setup
-    initial_obs = env.reset()
-    if isinstance(initial_obs, tuple):
-        print(f"[✓] Model: {args.model} (Encoder Mode) - Obs: {initial_obs[0].shape}, Hist: {initial_obs[1][0].shape}")
+    policy = checkpoint.load_policy(str(restore), deterministic=True)
+    horizon, trials = (8, 2) if args.smoke else (EPISODE_LENGTH, 100)
+    command = tuple(args.eval_command or (0.5, 0.0, 0.0))
+    selected = [args.eval_category] if args.eval_category else categories
+
+    eval_seed = 76123
+    keys = jax.random.split(jax.random.PRNGKey(eval_seed), trials)
+    batch = 4 if args.terrain == 'mixed' else 10
+    try:
+        env = make_env(command)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    # periodic_v3 also reports the error of the ~1 s (one gait cycle) averaged velocity.
+    window = int(round(1.0 / env.dt)) if args.reward_profile == 'periodic_v3' else None
+    if args.terrain == 'mixed':
+        def trial(key, lane):
+            return evaluate_trial(env, policy, key, horizon, reset=lambda rng: env.reset_on_lane(rng, lane),
+                                  window_steps=window)
     else:
-        print(f"[✓] Model: {args.model} - Input shape: {initial_obs.shape}")
+        def trial(key, lane):
+            return evaluate_trial(env, policy, key, horizon, window_steps=window)
+    evaluate = jax.jit(jax.vmap(trial, in_axes=(0, None)))
+    digest = checkpoint_sha256(restore)
+    run.mkdir(parents=True, exist_ok=True)
+    for category in selected:
+        lane = categories.index(category)
+        results = [jax.device_get(evaluate(keys[i:i + batch], lane)) for i in range(0, trials, batch)]
+        groups = [np.concatenate(group) for group in zip(*results)]
+        lengths, errors = groups[0], groups[1]
+        avg_errors = groups[2] if len(groups) > 2 else None
+        report = gate_report(lengths, errors, horizon)
+        if avg_errors is not None:
+            report['mean_avg1s_tracking_error_mps'] = math.fsum(float(x) for x in avg_errors) / len(avg_errors)
+            report['avg_window_steps'] = window
+        if len(groups) > 3:
+            alive_steps = max(int(lengths.sum()), 1)
+            g = groups[3].reshape(-1, 5).sum(axis=0)
+            report['flight_fraction'] = float(g[0]) / alive_steps
+            report['double_support_fraction'] = float(g[1]) / alive_steps
+            report['lift_touch_fraction'] = float(g[2]) / alive_steps
+            report['mean_swing_apex_m'] = float(g[3] / g[4]) if g[4] > 0 else 0.
+            report['swings_counted'] = int(g[4])
+        gate_a = stage is None and category is None and command == (0.5, 0.0, 0.0) and args.reward_profile == 'reference'
+        if not gate_a:
+            report.pop('passed')
+        report.update(smoke=args.smoke, checkpoint=str(restore), checkpoint_sha256=digest,
+                      reward_profile=args.reward_profile,
+                      stage_config_sha256=hashlib.sha256(args.stage_config.read_bytes()).hexdigest()
+                          if args.stage_config is not None else None,
+                      humanlike_reward=env._config.get('humanlike_reward', None).to_dict()
+                          if args.reward_profile == 'humanlike' else None,
+                      periodic_v3=env._config.periodic_v3.to_dict()
+                          if args.reward_profile == 'periodic_v3' else None,
+                      eval_mode=args.eval_mode,
+                      terrain=terrain_metadata, category=category, eval_seed=eval_seed, command=list(command),
+                      command_frame='world_xy' if stage is not None or args.eval_world or category == 'steep_slopes_obstacles' else 'pelvis_xy',
+                      error_cap_mps=FALL_ERROR_MPS,
+                      per_trial=[{'survived_steps': int(n), 'mean_tracking_error_mps': float(e),
+                                  **({'mean_avg1s_tracking_error_mps': float(avg_errors[i])}
+                                     if avg_errors is not None else {})}
+                                 for i, (n, e) in enumerate(zip(lengths, errors))])
+        # Report indices rather than interpolate arbitrary YAML values into paths.
+        name = 'gate_a.json' if gate_a else 'tracking.json' if category is None else f'terrain_{lane:02d}.json'
+        write_json(run / name, report)
+        print(json.dumps({k: v for k, v in report.items() if k not in ('per_trial', 'terrain')}), flush=True)
 
-    print("\n[+] Ready for PPO rollouts and policy training!")
-    print("==================================================================")
 
-
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
