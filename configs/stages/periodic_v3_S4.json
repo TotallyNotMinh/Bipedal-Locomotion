@@ -1,0 +1,68 @@
+{
+  "id": "S4",
+  "profile": "periodic_v3",
+  "description": "2026-12-08 14:00: stand_l touch flat ~4% for 8 blocks; contact dump shows a deliberate ~0.08 s balance tap of the lifted foot every ~1.5 s: lift_touchdown_cost 30 -> 80 from block 24. 2026-12-08 11:45: block21 10/12 (stand_r, hop_r pass); remaining failures are left-support (stand_l touch 3.9%, hop_l flight 0.21/apex 5.9 cm): single_lift_left_prob 0.5 -> 0.35 from block 23. 2026-12-08 10:30: stand_l touch flat ~4% (support-foot micro-hops): stand1_air_cost 3->8; hop_l drifted to fast shallow hops (1.2 Hz, 4.5 cm), hop_r 7.7 cm: hop1_lift_gain 6->10. 2026-12-07 11:27: block15 left0p3 regressed to 0.084 (fail): lateral share 0.3->0.45; single side 50/50 (hop_r now only lacks apex 4.1 cm, hop_l lacks flight 0.09). v3.13 (2026-12-07 10:15): hop apex stuck 3-5 cm (hop_r skims: flight 0.24 at 3 cm): hop1_lift_gain 6 (hop-only linear height bonus to 0.15 m); single_lift_left_prob 0.35. 2026-12-07 09:47: single_lift_left_prob 0.65 -> 0.35 (hop_l is now the weak side: flight 0.06 since the anti-skip rule). 2026-12-07 09:00: hop1 clock 1.5 Hz/duty 0.5 -> 1.0 Hz/duty 0.45 (swing window 0.33 s -> 0.55 s): both single-leg hops settled at 0.75-0.85 Hz with ~5 cm apex; hop_l stopped hopping after the anti-skip rule. v3.12 (2026-12-07 06:30): block11 hop_l skipped (lifted foot planted ~0.1 s at every takeoff for extra push; touch 13.8% flat for 4 blocks): flight bonus in single-leg modes needs the lifted foot off the floor for 0.7 s (lift_clean_s). v3.11 (2026-12-07 05:12): block10 hop touch plateau ~14% both sides, hop_r DS 0.14 and apex 7.6 cm: lift_touchdown_cost 30 (per lifted-foot touchdown), single_lift_left_prob 0.65 (more right-support practice). v3.10 (2026-12-07 02:50): block8 plateau (touch 7-17%, hop_r apex 5.3 cm, lifted foot held out sideways, width 0.30-0.40): feet_width applies to single-leg modes, single-leg share 0.4->0.5, swing_lift_gain 3. v3.9 (2026-12-07): after block7 (touch 10-20%, stand1 support-foot micro-hops, hop_r apex 5.8 cm, walk apex ~8 cm vs 0.12): lift_touch_cost 12, swing_lift_gain 1 (linear swing-height shaping), stand1_air_cost 3. v3.8 (2026-12-06 18:50): block4 never lifted the foot (stand_l/r DS 1.0, hop_l/r DS ~0.4); linear lift shaping lift_gain 5, lift_touch_cost 8. S4 v3.7 (2026-12-06): single-leg stand and single-leg hop on either foot (lift input tells the policy which foot to hold up, held at 18 cm; hops target 15 cm stair-like apex), higher walk/run swing apex (0.12/0.14) for later stair climbing; two-footed hop dropped. Loose sigma while the new skills are learned. History: v3.5/3.6 two-footed hop reached flight 0.33-0.36 but single support 0.21-0.28. Hop tai cho -> hop tien v3.2 run: loose tracking sigma (0.25/0.2); precision is enforced by the curriculum gate. Yaw kernel 0.08 was tried in S2 blocks 11-12 and reverted (yaw 0.37->0.39 rad/s only, gate 5->3 passes). v3.3 (2026-12-05): S3 block1 ran as a fast walk (flight 0.006, DS 0.15 at 2 m/s); flight_gain 5 and run_ds_cost 2 make a real run pay, and pelvis height no longer zeroes in flight. v3.5 (2026-12-05 20:45): S4 block1 stood still in hop mode (DS 1.0, contact_sync farmed) and shuffled at hop0p4; contact_sync now clock-matched, hop_air_cost 3. v3.6 (2026-12-05 22:35): block2 hop flight ok (0.23/0.27) but single support 0.35; hop_single_cost 3; tight sigma 0.15/0.25 now that the hop exists (left0p3 0.094).",
+  "mode_probabilities": {
+    "stand": 0.1,
+    "walk": 0.3,
+    "run": 0.1,
+    "hop": 0.0,
+    "stand1": 0.2,
+    "hop1": 0.3
+  },
+  "walk_speed_bins": [
+    [
+      0.1,
+      0.4
+    ],
+    [
+      0.4,
+      0.8
+    ],
+    [
+      0.8,
+      1.4
+    ]
+  ],
+  "walk_direction_probabilities": {
+    "forward": 0.35,
+    "backward": 0.2,
+    "lateral": 0.45
+  },
+  "walk_yaw_probability": 0.5,
+  "run_vx": [
+    1.4,
+    2.5
+  ],
+  "hop_vx": [
+    0.0,
+    0.8
+  ],
+  "reset_noise": 0.5,
+  "lambda_style": 1.0,
+  "lambda_reg": 0.8,
+  "gait_overrides": {
+    "track_sigma_min": 0.25,
+    "track_sigma_gain": 0.2,
+    "flight_gain": 15.0,
+    "run_ds_cost": 2.0,
+    "hop_air_cost": 3.0,
+    "hop_single_cost": 3.0,
+    "walk_clearance": 0.12,
+    "run_clearance": 0.14,
+    "lift_gain": 5.0,
+    "lift_touch_cost": 12.0,
+    "swing_lift_gain": 3.0,
+    "stand1_air_cost": 8.0,
+    "lift_touchdown_cost": 80.0,
+    "lift_clean_s": 0.7,
+    "hop1_freq": 1.0,
+    "hop1_duty": 0.45,
+    "hop1_lift_gain": 10.0
+  },
+  "hop1_vx": [
+    0.0,
+    0.2
+  ],
+  "single_lift_left_prob": 0.35
+}

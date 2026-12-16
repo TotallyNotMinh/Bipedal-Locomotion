@@ -1,0 +1,38 @@
+{
+  "id": "S2",
+  "profile": "periodic_v3",
+  "description": "Di da huong 0-1.4 m/s + yaw v3.2 run: loose tracking sigma (0.25/0.2) as in S1 - the tight sigma gave ~0 reward gradient for a policy standing under a backward command (blocks 1-2 back0p4 err ~0.44); backward share raised 0.2->0.3. From S2 block 6: sigma tightened back to 0.15/0.25 (sigma curriculum) once all directions had a real gait - loose sigma left lateral at ~75% of command. Yaw kernel 0.08 was tried in S2 blocks 11-12 and reverted (yaw 0.37->0.39 rad/s only, gate 5->3 passes).",
+  "mode_probabilities": {
+    "stand": 0.2,
+    "walk": 0.8,
+    "run": 0.0,
+    "hop": 0.0
+  },
+  "walk_speed_bins": [
+    [
+      0.1,
+      0.4
+    ],
+    [
+      0.4,
+      0.8
+    ],
+    [
+      0.8,
+      1.4
+    ]
+  ],
+  "walk_direction_probabilities": {
+    "forward": 0.4,
+    "backward": 0.3,
+    "lateral": 0.3
+  },
+  "walk_yaw_probability": 0.5,
+  "reset_noise": 0.3,
+  "lambda_style": 0.6,
+  "lambda_reg": 0.5,
+  "gait_overrides": {
+    "track_sigma_min": 0.15,
+    "track_sigma_gain": 0.25
+  }
+}
