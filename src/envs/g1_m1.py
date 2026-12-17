@@ -211,7 +211,8 @@ def with_timeout_targets(base_loss):
     return loss
 
 
-def evaluate_trial(env, policy, rng, horizon, reset=None, window_steps=None):
+def evaluate_trial(env, policy, rng, horizon, reset=None, window_steps=None, recovery_from_step=None,
+                   recovery_threshold=None):
     """Returns (survived_steps, mean_error); with ``window_steps`` also the mean
     error of the velocity averaged over the last ``window_steps`` steps (about one
     gait cycle), which ignores intra-stride sway. Falls count as FALL_ERROR_MPS.
@@ -220,7 +221,12 @@ def evaluate_trial(env, policy, rng, horizon, reset=None, window_steps=None):
     gait vector over surviving steps: [flight steps, double-support steps,
     lifted-foot-touch steps, sum of swing apex heights, number of swings].
     The apex is the highest sole clearance of a non-lifted foot during an airborne
-    phase of at least 0.1 s, recorded at its touchdown (step / hop height)."""
+    phase of at least 0.1 s, recorded at its touchdown (step / hop height).
+
+    With ``recovery_from_step`` (and a window) it also returns, last, the number of
+    steps from that step until the windowed error is back at or below
+    ``recovery_threshold`` for good (the last step at which it exceeded the
+    threshold, plus one; 0 if it never did). Falls return ``horizon``."""
     reset_key, action_key = jax.random.split(rng)
     state = (reset or env.reset)(reset_key)
     window = int(window_steps or 1)
@@ -228,7 +234,7 @@ def evaluate_trial(env, policy, rng, horizon, reset=None, window_steps=None):
     min_air = int(round(0.1 / env.dt)) if gait else 0
 
     def step(carry, t):
-        s, alive, length, total_error, total_avg, buf, stats, amax, air, prev = carry
+        s, alive, length, total_error, total_avg, buf, stats, amax, air, prev, last_bad = carry
         action, _ = policy(s.obs, action_key)
         command = s.info['command'][:2]
         candidate = env.step(s, action)
@@ -242,6 +248,9 @@ def evaluate_trial(env, policy, rng, horizon, reset=None, window_steps=None):
         active = alive & ~candidate.done.astype(bool) & jnp.isfinite(error)
         error = jnp.where(active, jnp.minimum(error, FALL_ERROR_MPS), FALL_ERROR_MPS)
         avg_error = jnp.where(active & jnp.isfinite(avg_error), jnp.minimum(avg_error, FALL_ERROR_MPS), FALL_ERROR_MPS)
+        if recovery_from_step is not None:
+            bad = (t >= recovery_from_step) & ~(active & (avg_error <= recovery_threshold))
+            last_bad = jnp.where(bad, t, last_bad)
         if gait:
             contact = env._foot_contact(candidate.data).astype(bool)
             lift = candidate.info.get('v3_lift', jnp.zeros(2))
@@ -259,13 +268,16 @@ def evaluate_trial(env, policy, rng, horizon, reset=None, window_steps=None):
             amax = jnp.where(contact, 0., amax)
             prev = contact
         return (candidate, active, length + active.astype(jnp.int32), total_error + error,
-                total_avg + avg_error, buf, stats, amax, air, prev), None
+                total_avg + avg_error, buf, stats, amax, air, prev, last_bad), None
 
     init = (state, jnp.bool_(True), jnp.int32(0), jnp.float32(0), jnp.float32(0), jnp.zeros((window, 2)),
-            jnp.zeros(5), jnp.zeros(2), jnp.zeros(2, jnp.int32), jnp.ones(2, bool))
-    (_, _, length, error, avg, _, stats, _, _, _), _ = jax.lax.scan(step, init, jnp.arange(horizon))
+            jnp.zeros(5), jnp.zeros(2), jnp.zeros(2, jnp.int32), jnp.ones(2, bool),
+            jnp.int32(-1 if recovery_from_step is None else recovery_from_step - 1))
+    (_, _, length, error, avg, _, stats, _, _, _, last_bad), _ = jax.lax.scan(step, init, jnp.arange(horizon))
     if window_steps is None:
         return length, error / horizon
-    if gait:
-        return length, error / horizon, avg / horizon, stats
-    return length, error / horizon, avg / horizon
+    out = (length, error / horizon, avg / horizon) + ((stats,) if gait else ())
+    if recovery_from_step is not None:
+        recovery = jnp.where(length < horizon, horizon, last_bad + 1 - recovery_from_step)
+        out = out + (recovery,)
+    return out

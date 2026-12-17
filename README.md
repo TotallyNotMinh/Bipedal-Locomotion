@@ -31,6 +31,27 @@ Details of every reward term, each stage's settings, and every fix made along th
 
 ---
 
+## Temporal-context study (M1 / M2 / M3)
+
+Does a short observation history help when the robot cannot see what changed, such as the floor
+getting slippery or a push? Three models fine-tune from the same S3 checkpoint, with 3 seeds each:
+
+- **M1**: the current input.
+- **M2**: the input plus noise of the same size as M3's history. This is the capacity control: same network size, but the extra inputs carry no information.
+- **M3**: the input plus a 5-step history.
+
+They train under random pushes and friction changes, and are evaluated at low friction (lower
+than in training), under a friction switch, and with a sideways push. Design, commands and the
+scope of what was not done: **[docs/TEMPORAL_STUDY.md](docs/TEMPORAL_STUDY.md)**.
+
+Presentation tools:
+
+- `scripts/make_presentation_assets.py`: curriculum plots.
+- `scripts/render_compare_video.py`: side-by-side videos.
+- `scripts/teleop_v3.py`: drive the robot with the keyboard.
+
+---
+
 ## Repository layout
 
 ```text
@@ -45,7 +66,12 @@ Details of every reward term, each stage's settings, and every fix made along th
 │   ├── train_kaggle.py          # Single training block or a single evaluation (--eval-only)
 │   ├── probe_v3_policy.py       # Gait audit of a checkpoint (cadence, flight, double support, …)
 │   ├── render_v3_videos.py      # MP4 videos of every block / stage
-│   ├── expand_obs_checkpoint.py # Add zero-weight inputs to a checkpoint (used for S4 lift inputs)
+│   ├── expand_obs_checkpoint.py # Add zero-weight inputs to a checkpoint (S4 lift inputs, study history)
+│   ├── run_temporal_study.py    # M1/M2/M3 study: expand, fine-tune, evaluate scenario matrix
+│   ├── analyze_temporal_study.py# Study tables (mean ± std over seeds) and plots
+│   ├── make_presentation_assets.py # Curriculum plots: learning curve, gates per block, S4 metrics
+│   ├── render_compare_video.py  # Side-by-side videos of checkpoints in the same scenario
+│   ├── teleop_v3.py             # Keyboard-driven live demo in the MuJoCo viewer
 │   ├── auto_probe_blocks.sh     # Probe each new S4 block automatically
 │   └── …                        # Terrain viewer, campaign runner, older tools
 ├── configs/
@@ -165,7 +191,8 @@ The S4 inputs were added to an existing checkpoint with `scripts/expand_obs_chec
 ## Tests
 
 ```bash
-$PYTHON -m pytest -q tests/test_periodic_v3_reward.py tests/test_g1_v3_env.py tests/test_m1_trainer.py
+$PYTHON -m pytest -q tests/test_periodic_v3_reward.py tests/test_g1_v3_env.py tests/test_m1_trainer.py \
+  tests/test_temporal_study.py
 ```
 
 The reward tests check each design decision (for example: a run beats a fast walk, a real hop

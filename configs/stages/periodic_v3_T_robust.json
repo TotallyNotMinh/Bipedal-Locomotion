@@ -1,0 +1,54 @@
+{
+  "id": "T_robust",
+  "profile": "periodic_v3",
+  "description": "Temporal-context study (docs/TEMPORAL_STUDY.md): fine-tune M1 / M2 (noise inputs) / M3 (history) from the same S3 checkpoint. S3 command mix and reward; adds random pushes (upstream push, 5-10 s interval, 0.1-1.0 m/s) and foot friction U(0.3, 1.2) per episode with a mid-episode switch in half of the episodes. Evaluation friction 0.25 is held out.",
+  "mode_probabilities": {
+    "stand": 0.15,
+    "walk": 0.5,
+    "run": 0.35,
+    "hop": 0.0
+  },
+  "walk_speed_bins": [
+    [
+      0.1,
+      0.4
+    ],
+    [
+      0.4,
+      0.8
+    ],
+    [
+      0.8,
+      1.4
+    ]
+  ],
+  "walk_direction_probabilities": {
+    "forward": 0.4,
+    "backward": 0.2,
+    "lateral": 0.4
+  },
+  "walk_yaw_probability": 0.5,
+  "run_vx": [
+    1.4,
+    2.5
+  ],
+  "reset_noise": 0.5,
+  "lambda_style": 0.8,
+  "lambda_reg": 0.7,
+  "gait_overrides": {
+    "track_sigma_min": 0.15,
+    "track_sigma_gain": 0.25,
+    "flight_gain": 15.0,
+    "run_ds_cost": 2.0
+  },
+  "push": true,
+  "push_magnitude": [
+    0.1,
+    1.0
+  ],
+  "friction_range": [
+    0.3,
+    1.2
+  ],
+  "friction_switch_prob": 0.5
+}

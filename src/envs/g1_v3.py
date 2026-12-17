@@ -12,6 +12,11 @@ the reference task, all recorded in the env config under ``periodic_v3``:
   obs[9:12] is the command and obs[99:103] = [cos phiL, cos phiR, sin phiL, sin phiR].
 * v3.7: obs[103:106] = [lift left, lift right, single-leg hop] for the single-leg
   stand / hop modes (the actor would otherwise not know which foot to hold up).
+* Temporal-context study (docs/TEMPORAL_STUDY.md): optional observation history
+  obs[106:106 + 93 K] (``HistoryConfig``; source 'noise' is the uninformative
+  capacity control), per-env foot friction with an optional mid-episode switch
+  (``V3Stage.friction_range`` / ``friction_switch_prob``) and deterministic
+  evaluation perturbations (``EvalPerturbation``: friction switch, push).
 """
 
 from dataclasses import asdict, dataclass, field, replace
@@ -34,6 +39,10 @@ RIGHT_HIP_ROLL_RANGE = (-2.9671, 0.5236)
 PRIVILEGED = 'privileged_state'
 STATE_DIM = 106
 PRIVILEGED_DIM = 224
+# One history frame: gyro + gravity (obs[3:9]) and joint pos/vel + last action (obs[12:99]).
+HISTORY_SOURCE = tuple(range(3, 9)) + tuple(range(12, 99))
+FRAME_DIM = len(HISTORY_SOURCE)  # 93
+HISTORY_SOURCES = ('real', 'noise')
 MODE_NAMES = ('stand', 'walk', 'run', 'hop', 'stand1', 'hop1')
 # fixed_mode values for evaluation; single-leg names give the SUPPORT foot.
 FIXED_MODES = ('stand', 'walk', 'run', 'hop', 'stand_left', 'stand_right', 'hop_left', 'hop_right')
@@ -44,6 +53,53 @@ def _pair(value, name, low=-math.inf):
     if len(value) != 2 or not all(math.isfinite(x) for x in value) or not low <= value[0] <= value[1]:
         raise ValueError(f'{name} must be a finite [min, max] pair with min >= {low}')
     return value
+
+
+@dataclass(frozen=True)
+class HistoryConfig:
+    """Actor observation history. ``steps`` frames t-1..t-K are appended after obs[:106].
+
+    ``source='noise'`` appends fresh N(0, 1) values of the same size instead: same
+    network inputs and parameter count, no information (capacity control M2).
+    """
+    steps: int = 0
+    source: str = 'real'
+
+    def __post_init__(self):
+        if int(self.steps) != self.steps or not 0 <= self.steps <= 64:
+            raise ValueError('history steps must be an integer in [0, 64]')
+        if self.source not in HISTORY_SOURCES:
+            raise ValueError(f'history source must be one of {HISTORY_SOURCES}')
+        object.__setattr__(self, 'steps', int(self.steps))
+
+    @property
+    def dim(self):
+        return self.steps * FRAME_DIM
+
+
+@dataclass(frozen=True)
+class EvalPerturbation:
+    """Deterministic evaluation scenario (overrides the stage's friction sampling).
+
+    Foot-floor friction is ``friction`` until ``switch_s`` and ``friction_after``
+    afterwards (if given). ``push_vel`` (m/s, pelvis heading frame: x forward,
+    y left) is added to the base velocity once, at ``push_s``.
+    """
+    friction: float = 1.0
+    friction_after: float = None
+    switch_s: float = 5.0
+    push_s: float = None
+    push_vel: tuple = (0., 0.)
+
+    def __post_init__(self):
+        object.__setattr__(self, 'push_vel', tuple(float(x) for x in self.push_vel))
+        values = [self.friction, self.switch_s, *self.push_vel]
+        values += [x for x in (self.friction_after, self.push_s) if x is not None]
+        if len(self.push_vel) != 2 or not all(math.isfinite(x) for x in values):
+            raise ValueError('EvalPerturbation values must be finite; push_vel has two entries')
+        if self.friction <= 0 or (self.friction_after is not None and self.friction_after <= 0) \
+                or self.switch_s < 0 or (self.push_s is not None and self.push_s < 0):
+            raise ValueError('friction must be positive and times nonnegative')
 
 
 @dataclass(frozen=True)
@@ -75,6 +131,10 @@ class V3Stage:
     push_magnitude: tuple = (0.1, 1.0)
     min_pelvis_height: float = 0.40
     max_tilt_deg: float = 60.
+    # Foot-floor friction per episode ~ U(friction_range); with friction_switch_prob it
+    # switches once to a second draw at a uniform time in [1 s, 19 s].
+    friction_range: tuple = (1.0, 1.0)
+    friction_switch_prob: float = 0.
     # Per-stage overrides of reward GaitConfig fields (e.g. a looser tracking
     # sigma in S1 so a from-scratch policy gets gradient toward moving).
     gait_overrides: dict = field(default_factory=dict)
@@ -99,7 +159,7 @@ class V3Stage:
         if not self.walk_speed_bins:
             raise ValueError('walk_speed_bins must be nonempty')
         for name, low in (('run_vx', 0.), ('hop_vx', 0.), ('hop1_vx', 0.), ('segment_seconds', 0.02),
-                          ('push_magnitude', 0.)):
+                          ('push_magnitude', 0.), ('friction_range', 0.01)):
             object.__setattr__(self, name, _pair(getattr(self, name), name, low))
         scalars = ('walk_backward_max', 'walk_lateral_max', 'walk_yaw_max', 'run_vy_max', 'run_yaw_max',
                    'linear_accel', 'yaw_accel', 'lambda_style', 'lambda_reg', 'min_pelvis_height')
@@ -107,6 +167,8 @@ class V3Stage:
             raise ValueError(f'{scalars} must be finite and nonnegative')
         if not 0 <= self.single_lift_left_prob <= 1:
             raise ValueError('single_lift_left_prob must be in [0, 1]')
+        if not 0 <= self.friction_switch_prob <= 1:
+            raise ValueError('friction_switch_prob must be in [0, 1]')
         if not (0 <= self.reset_noise <= 1 and 0 <= self.walk_yaw_probability <= 1
                 and 0 < self.max_tilt_deg < 90 and self.linear_accel > 0 and self.yaw_accel > 0):
             raise ValueError('reset_noise/yaw probability in [0,1], tilt in (0,90), positive ramps')
@@ -124,16 +186,25 @@ class V3Stage:
     def to_dict(self):
         out = asdict(self)
         out['walk_speed_bins'] = [list(b) for b in self.walk_speed_bins]
-        for name in ('run_vx', 'hop_vx', 'hop1_vx', 'segment_seconds', 'push_magnitude'):
+        for name in ('run_vx', 'hop_vx', 'hop1_vx', 'segment_seconds', 'push_magnitude', 'friction_range'):
             out[name] = list(out[name])
         return out
 
 
 class G1PeriodicV3(G1M1):
-    def __init__(self, stage=V3Stage(), fixed_command=None, fixed_mode=None, gait=v3.DEFAULT_GAIT):
+    def __init__(self, stage=V3Stage(), fixed_command=None, fixed_mode=None, gait=v3.DEFAULT_GAIT,
+                 history=HistoryConfig(), perturbation=None):
         if not isinstance(stage, V3Stage):
             stage = V3Stage.from_dict(stage)
+        if not isinstance(history, HistoryConfig):
+            history = HistoryConfig(**dict(history))
+        if perturbation is not None and not isinstance(perturbation, EvalPerturbation):
+            perturbation = EvalPerturbation(**dict(perturbation))
         self.stage = stage
+        self.history = history
+        self.perturbation = perturbation
+        self.state_dim = STATE_DIM + history.dim
+        self.privileged_dim = PRIVILEGED_DIM + history.dim
         if stage.gait_overrides:
             gait = replace(gait, **{k: float(v) for k, v in stage.gait_overrides.items()})
         self.gait = gait
@@ -185,6 +256,8 @@ class G1PeriodicV3(G1M1):
         self._body_weight = float(m.body_subtreemass[1] * 9.81)
         self._jnt_lo = jnp.asarray(m.jnt_range[1:, 0])
         self._jnt_hi = jnp.asarray(m.jnt_range[1:, 1])
+        self._history_source = jnp.asarray(HISTORY_SOURCE)
+        self._foot_pairs = jnp.asarray(self.foot_pair_ids)
 
         d = mujoco.MjData(m)
         mujoco.mj_resetDataKeyframe(m, d, m.keyframe('knees_bent').id)
@@ -207,7 +280,9 @@ class G1PeriodicV3(G1M1):
                                scales=dict(v3.SCALES), right_hip_roll_range=list(RIGHT_HIP_ROLL_RANGE),
                                nominal_height=self.nominal_height,
                                nominal_torso_pitch=self.nominal_torso_pitch,
-                               body_weight_newton=self._body_weight)
+                               body_weight_newton=self._body_weight,
+                               history=asdict(self.history),
+                               perturbation=None if self.perturbation is None else asdict(self.perturbation))
 
     # ------------------------------------------------------------------ commands
     def sample_mode_command(self, rng):
@@ -294,9 +369,10 @@ class G1PeriodicV3(G1M1):
         sched = v3.gait_schedule(command, mode, self.gait)
         left = jax.random.uniform(k7, minval=-jnp.pi, maxval=jnp.pi)
         phase = v3.wrap_angle(jnp.stack([left, left + sched['offset_target']]))
-        rng, push_rng = jax.random.split(rng)
+        rng, push_rng, fric_rng, hist_key = jax.random.split(rng, 4)
         push_interval = jax.random.uniform(push_rng, minval=self._config.push_config.interval_range[0],
                                            maxval=self._config.push_config.interval_range[1])
+        friction, friction_next, switch_step = self._sample_friction(fric_rng)
         info = {
             'rng': rng, 'step': 0, 'command': command,
             'last_act': jnp.zeros(self.mjx_model.nu), 'last_last_act': jnp.zeros(self.mjx_model.nu),
@@ -308,12 +384,19 @@ class G1PeriodicV3(G1M1):
             'v3_mode': mode, 'v3_command': command, 'v3_target': command, 'v3_timer': timer,
             'v3_key': jax.random.fold_in(k6, 1), 'v3_last_foot_vz': jnp.zeros(2),
             'v3_vel_filt': jnp.zeros(3), 'v3_lift': lift, 'v3_lift_air': jnp.float32(1e4),
+            'v3_t': jnp.int32(0), 'v3_friction': friction, 'v3_friction_next': friction_next,
+            'v3_switch_step': switch_step, 'v3_hist_key': hist_key,
+            'v3_hist': jnp.zeros((self.history.steps, FRAME_DIM)),
         }
         metrics = {f'reward/{k}': jnp.zeros(()) for k in self._config.reward_config.scales.keys()}
         metrics['swing_peak'] = jnp.zeros(())
         metrics.update(self._v3_metrics(data, info, jnp.zeros(())))
         contact = self._foot_contact(data)
-        state_obs = self._write_obs(self._get_obs(data, info, contact)[STATE], info)
+        base_obs = self._get_obs(data, info, contact)[STATE]
+        # History starts as copies of the first frame (real) or fresh noise (control).
+        info['v3_hist_key'], noise_key = jax.random.split(hist_key)
+        info['v3_hist'] = self._initial_history(self._write_obs(base_obs, info), noise_key)
+        state_obs = self._write_obs(base_obs, info)
         obs = {STATE: state_obs, PRIVILEGED: self._privileged(data, info, state_obs, contact)}
         reward, done = jnp.zeros(2)
         return mjx_env.State(data, obs, reward, done, metrics, info)
@@ -364,7 +447,56 @@ class G1PeriodicV3(G1M1):
         obs = obs[:103].at[9:12].set(info['command'])
         obs = obs.at[99:103].set(jnp.concatenate([jnp.cos(phase), jnp.sin(phase)]))
         hop1 = (info['v3_mode'] == v3.MODE_HOP1).astype(jnp.float32)
-        return jnp.concatenate([obs, info['v3_lift'], hop1[None]])
+        return jnp.concatenate([obs, info['v3_lift'], hop1[None], info['v3_hist'].reshape(-1)])
+
+    # ------------------------------------------------------------ study features
+    def history_frame(self, obs):
+        """The 93 proprioceptive values of one actor observation kept in the history."""
+        return obs[self._history_source]
+
+    def _initial_history(self, obs, key):
+        k = self.history.steps
+        if self.history.source == 'noise':
+            return jax.random.normal(key, (k, FRAME_DIM))
+        return jnp.tile(self.history_frame(obs)[None], (k, 1))
+
+    def _next_history(self, hist, prev_obs, key):
+        """Slot 0 = frame t-1 (the observation the policy just acted on), then older."""
+        if self.history.steps == 0:
+            return hist
+        if self.history.source == 'noise':
+            return jax.random.normal(key, hist.shape)
+        return jnp.concatenate([self.history_frame(prev_obs)[None], hist[:-1]], axis=0)
+
+    def _sample_friction(self, rng):
+        """(friction now, friction after the switch, switch step) for one episode."""
+        p = self.perturbation
+        if p is not None:
+            after = p.friction if p.friction_after is None else p.friction_after
+            switch = jnp.int32(round(p.switch_s / self.dt)) if p.friction_after is not None else jnp.int32(2**30)
+            return jnp.float32(p.friction), jnp.float32(after), switch
+        lo, hi = self.stage.friction_range
+        k1, k2, k3, k4 = jax.random.split(rng, 4)
+        mu0 = jax.random.uniform(k1, minval=lo, maxval=hi)
+        mu1 = jax.random.uniform(k2, minval=lo, maxval=hi)
+        switch = jax.random.randint(k3, (), int(1. / self.dt), int(19. / self.dt))
+        switch = jnp.where(jax.random.uniform(k4) < self.stage.friction_switch_prob, switch, 2**30)
+        return mu0, mu1, switch.astype(jnp.int32)
+
+    def _model_with_friction(self, friction):
+        return self._mjx_model.replace(
+            pair_friction=self._mjx_model.pair_friction.at[self._foot_pairs, :2].set(friction))
+
+    def _eval_push(self, state):
+        """Adds the evaluation push (pelvis heading frame) to the base velocity at push_s."""
+        p = self.perturbation
+        if p is None or p.push_s is None:
+            return state
+        fwd = state.data.xmat[self._pelvis_id, :2, 0]
+        fwd = fwd / jnp.maximum(jnp.linalg.norm(fwd), 1e-6)
+        left = jnp.array([-fwd[1], fwd[0]])
+        kick = (fwd * p.push_vel[0] + left * p.push_vel[1]) * (state.info['v3_t'] == round(p.push_s / self.dt))
+        return state.replace(data=state.data.replace(qvel=state.data.qvel.at[:2].add(kick)))
 
     def _lift_clean(self, info):
         """1 once the lifted foot has been off the floor for lift_clean_s (v3.12)."""
@@ -444,7 +576,9 @@ class G1PeriodicV3(G1M1):
                 'v3/tracking_error': error,
                 'v3/term_low_pelvis': (done & (self._pelvis_height(data) < self.stage.min_pelvis_height)
                                        ).astype(jnp.float32),
-                'v3/term_tilt': (done & self._tilted(data)).astype(jnp.float32)}
+                'v3/term_tilt': (done & self._tilted(data)).astype(jnp.float32),
+                'v3/friction': jnp.where(info['v3_t'] >= info['v3_switch_step'], info['v3_friction_next'],
+                                         info['v3_friction']).astype(jnp.float32)}
 
     # ---------------------------------------------------------------------- step
     def step(self, state, action):
@@ -452,8 +586,20 @@ class G1PeriodicV3(G1M1):
         prev_command, prev_mode, prev_phase = info['v3_command'], info['v3_mode'], info['phase']
         prev_info = dict(info)
         info['phase_dt'] = jnp.zeros(2)  # this class advances the clock itself
-        nxt = super().step(state.replace(info=info), action)
+        state = self._eval_push(state.replace(info=info))
+        friction = jnp.where(info['v3_t'] >= info['v3_switch_step'], info['v3_friction_next'],
+                             info['v3_friction'])
+        # Upstream step simulates with self.mjx_model: swap in this env's friction while tracing.
+        base_model = self._mjx_model
+        self._mjx_model = self._model_with_friction(friction)
+        try:
+            nxt = super().step(state, action)
+        finally:
+            self._mjx_model = base_model
         info = dict(nxt.info)
+        hist_key, noise_key = jax.random.split(prev_info['v3_hist_key'])
+        info.update(v3_t=prev_info['v3_t'] + 1, v3_hist_key=hist_key,
+                    v3_hist=self._next_history(prev_info['v3_hist'], state.obs[STATE], noise_key))
 
         timer = info['v3_timer'] - 1
         key, sample_key = jax.random.split(info['v3_key'])
@@ -476,9 +622,21 @@ class G1PeriodicV3(G1M1):
                                           0., prev_info['v3_lift_air'] + 1.),
                     v3_last_foot_vz=nxt.data.sensordata[self._foot_linvel_sensor_adr][:, 2],
                     v3_vel_filt=self._track_velocity(nxt.data, prev_info))
+        # Metrics describe the step just simulated: its command, mode and friction.
         metrics = {**nxt.metrics, **self._v3_metrics(nxt.data, {**info, 'command': prev_command,
-                                                                 'v3_mode': prev_mode}, nxt.done)}
+                                                                 'v3_mode': prev_mode, 'v3_t': prev_info['v3_t']},
+                                                     nxt.done)}
         obs = self._write_obs(nxt.obs[STATE], info)
         obs = jnp.where(jnp.isfinite(obs).all(), obs, 0.)
         priv = self._privileged(nxt.data, info, obs, self._foot_contact(nxt.data))
         return nxt.replace(obs={STATE: obs, PRIVILEGED: priv}, info=info, metrics=metrics)
+
+
+# Evaluation scenarios of the temporal-context study (docs/TEMPORAL_STUDY.md).
+# Training friction is U(0.3, 1.2) (configs/stages/periodic_v3_T_robust.json), so 0.25 is held out.
+EVAL_SCENARIOS = {
+    'nominal': EvalPerturbation(friction=1.0),
+    'low_friction': EvalPerturbation(friction=0.25),
+    'friction_switch': EvalPerturbation(friction=1.0, friction_after=0.3, switch_s=5.0),
+    'push': EvalPerturbation(friction=1.0, push_s=5.0, push_vel=(0., 1.0)),
+}

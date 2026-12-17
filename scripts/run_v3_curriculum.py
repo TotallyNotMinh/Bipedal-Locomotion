@@ -88,17 +88,25 @@ def latest_checkpoint(train_dir):
     return cks[-1].resolve()
 
 
-def evaluate(run, block_dir, checkpoint, stage_file, cases):
+def evaluate(run, block_dir, checkpoint, stage_file, cases, extra_args=(), prefix='eval_', skip_done=False):
+    """Gate evaluation of ``cases``; ``extra_args`` go to train_kaggle.py (e.g. --eval-scenario).
+
+    With ``skip_done`` a case whose tracking.json already exists is read, not re-run."""
     results = {}
     for name, vx, vy, yaw, mode in cases:
-        out = block_dir / f'eval_{name}'
+        out = block_dir / f'{prefix}{name}'
         cmd = [PY, '-u', str(ROOT / 'scripts/train_kaggle.py'), '--eval-only', '--require-gpu',
                '--restore', str(checkpoint), '--v3-stage', str(stage_file),
-               '--eval-command', str(vx), str(vy), str(yaw), '--output-dir', str(out)]
+               '--eval-command', str(vx), str(vy), str(yaw), '--output-dir', str(out), *extra_args]
         if mode:
             cmd += ['--eval-mode', mode]
-        with (block_dir / f'eval_{name}.log').open('w') as f:
-            code = subprocess.call(cmd, stdout=f, stderr=subprocess.STDOUT, cwd=ROOT)
+        if skip_done and (out / 'tracking.json').is_file():
+            code = 0
+        else:
+            if skip_done and out.exists():
+                out.rename(out.with_name(out.name + f'_partial_{int(time.time())}'))
+            with (block_dir / f'{prefix}{name}.log').open('w') as f:
+                code = subprocess.call(cmd, stdout=f, stderr=subprocess.STDOUT, cwd=ROOT)
         if code:
             results[name] = dict(error=f'exit {code}', passed=False)
             continue
@@ -116,6 +124,8 @@ def evaluate(run, block_dir, checkpoint, stage_file, cases):
         results[name] = dict(survival=survival, error=error, inst_error=inst, error_limit=limit,
                              flight=flight, double_support=double, lift_touch=touch, apex=apex,
                              gait_ok=gait_ok_,
+                             recovered_fraction=report.get('recovered_fraction'),
+                             mean_recovery_s=report.get('mean_recovery_s'),
                              median_steps=lengths[len(lengths) // 2],
                              passed=report['trials'] == 100 and survival >= 0.9 and error <= limit and gait_ok_)
         log(run, f'  eval {name}: survival={survival:.2f} median={results[name]["median_steps"]} '
@@ -183,6 +193,8 @@ def main():
     p.add_argument('--num-minibatches', type=int, default=32)
     p.add_argument('--start-stage', choices=ORDER, default='S1')
     p.add_argument('--seed', type=int, default=42)
+    p.add_argument('--stop-after', choices=ORDER,
+                   help='Halt once this stage passes (e.g. S3: base checkpoint for the temporal study)')
     a = p.parse_args()
     run = a.run_dir.resolve()
     run.mkdir(parents=True, exist_ok=True)
@@ -229,6 +241,8 @@ def main():
             state['stale'] += 1
         if all_passed:
             log(run, f'{stage} PASSED at block {state["block"]}; checkpoint {checkpoint}')
+            if a.stop_after == stage:
+                state['passed_checkpoint'] = str(checkpoint)
             nxt = ORDER.index(stage) + 1
             state.update(stage=ORDER[nxt] if nxt < len(ORDER) else 'DONE', block=0, best=None, stale=0)
         elif state['stale'] >= a.patience or state['block'] >= a.max_blocks:
@@ -238,6 +252,9 @@ def main():
             save_state(run, state)
             return 2
         save_state(run, state)
+        if all_passed and a.stop_after == stage:
+            log(run, f'Stopping after {stage} (--stop-after); resume without it to continue.')
+            return 0
     log(run, 'Curriculum DONE: all stages passed.')
     return 0
 

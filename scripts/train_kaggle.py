@@ -2,6 +2,7 @@
 """Train and evaluate Unitree G1 M1 with Brax PPO."""
 
 import argparse
+import dataclasses
 import functools
 import hashlib
 import importlib.metadata
@@ -64,6 +65,15 @@ def parse_args():
                    help='periodic_v3 evaluation gait mode; default inferred from --eval-command')
     p.add_argument('--policy-hidden', type=int, nargs='+', help='Actor hidden sizes, e.g. 512 256 128')
     p.add_argument('--value-hidden', type=int, nargs='+', help='Critic hidden sizes, e.g. 512 256 128')
+    p.add_argument('--history-steps', type=int,
+                   help='periodic_v3: append K past proprioceptive frames to the actor input (default 0, '
+                        'or the value recorded with --restore)')
+    p.add_argument('--history-source', choices=['real', 'noise'],
+                   help="History content: 'real' frames or uninformative N(0,1) noise (capacity control)")
+    p.add_argument('--eval-scenario', choices=['nominal', 'low_friction', 'friction_switch', 'push'],
+                   help='periodic_v3 evaluation perturbation (temporal-context study)')
+    p.add_argument('--eval-push-vel', type=float, nargs=2, metavar=('VX', 'VY'),
+                   help='Override the push scenario velocity kick (m/s, pelvis heading frame)')
     p.add_argument('--privileged-critic', action='store_true',
                    help='periodic_v3: critic reads privileged_state (actor keeps the 103-dim state)')
     p.add_argument('--gamma', type=float, help='Discount; default 0.99 for periodic_v3, else 0.97')
@@ -109,6 +119,14 @@ def parse_args():
         p.error('--privileged-critic requires periodic_v3')
     if a.eval_mode and not a.eval_only:
         p.error('--eval-mode requires --eval-only')
+    if (a.history_steps is not None or a.history_source) and a.reward_profile != 'periodic_v3':
+        p.error('--history-steps/--history-source require periodic_v3')
+    if a.history_steps is not None and not 0 <= a.history_steps <= 64:
+        p.error('--history-steps must be in [0, 64]')
+    if (a.eval_scenario or a.eval_push_vel) and (not a.eval_only or a.reward_profile != 'periodic_v3'):
+        p.error('--eval-scenario/--eval-push-vel require --eval-only with periodic_v3')
+    if a.eval_push_vel and a.eval_scenario != 'push':
+        p.error('--eval-push-vel requires --eval-scenario push')
     if a.gamma is not None and not 0 < a.gamma < 1:
         p.error('--gamma must be in (0, 1)')
     if a.unroll_length <= 0 or a.update_epochs <= 0 or not a.entropy_cost >= 0:
@@ -141,6 +159,26 @@ def gate_report(lengths, errors, horizon):
     return {'trials': trials, 'horizon_steps': horizon, 'survivals': survivors,
             'survival_rate': survivors / trials, 'mean_tracking_error_mps': error,
             'passed': trials == 100 and horizon == 1000 and survivors >= 90 and error < 0.25}
+
+
+def resolve_history(steps, source, recorded, *, eval_only):
+    """History settings for this run; evaluation must match the checkpoint's recorded ones."""
+    rec = recorded.get('history') or {}
+    if eval_only and rec:
+        for name, value in (('steps', steps), ('source', source)):
+            if value is not None and value != rec.get(name):
+                raise ValueError(f'--history-{name} {value!r} differs from the checkpoint ({rec.get(name)!r})')
+    return dict(steps=int(steps if steps is not None else rec.get('steps', 0)),
+                source=source or rec.get('source', 'real'))
+
+
+def checkpoint_obs_dims(restore):
+    """Observation sizes recorded in a Brax checkpoint, e.g. {'state': 106, ...}."""
+    path = restore / 'ppo_network_config.json'
+    if not path.is_file():
+        return {}
+    sizes = json.loads(path.read_text()).get('observation_size', {})
+    return {k: int(v['shape'][0] if isinstance(v, dict) else v[0]) for k, v in sizes.items()}
 
 
 def write_json(path, data):
@@ -200,6 +238,12 @@ def main():
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
     gamma = args.gamma if args.gamma is not None else (0.99 if args.reward_profile == 'periodic_v3' else 0.97)
+    history = None
+    if args.reward_profile == 'periodic_v3':
+        try:
+            history = resolve_history(args.history_steps, args.history_source, recorded, eval_only=args.eval_only)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
 
     import jax
     import numpy as np
@@ -221,15 +265,19 @@ def main():
     stage = json.loads(args.stage_config.read_text()) if args.stage_config is not None else None
     v3_stage = None
     if args.reward_profile == 'periodic_v3':
-        from src.envs.g1_v3 import G1PeriodicV3, V3Stage
+        from src.envs.g1_v3 import EVAL_SCENARIOS, G1PeriodicV3, HistoryConfig, V3Stage
         try:
             v3_stage = V3Stage.from_dict(json.loads(args.v3_stage.read_text()))
         except (OSError, ValueError, TypeError) as exc:
             raise SystemExit(f'Invalid --v3-stage: {exc}') from exc
         terrain_metadata['v3_stage'] = v3_stage.to_dict()
+        perturbation = EVAL_SCENARIOS[args.eval_scenario] if args.eval_scenario else None
+        if args.eval_push_vel:
+            perturbation = dataclasses.replace(perturbation, push_vel=tuple(args.eval_push_vel))
 
         def make_env(command=None):
-            return G1PeriodicV3(v3_stage, fixed_command=command, fixed_mode=args.eval_mode)
+            return G1PeriodicV3(v3_stage, fixed_command=command, fixed_mode=args.eval_mode,
+                                history=HistoryConfig(**history), perturbation=perturbation)
     elif stage is not None:
         from src.envs.g1_campaign import make_campaign_env
         terrain_config = None
@@ -260,6 +308,16 @@ def main():
         def make_env(command=None):
             return G1M1(fixed_command=command, reward_profile=args.reward_profile)
 
+    if history is not None and restore is not None:
+        # A warm start or evaluation must see the input size the checkpoint was built for.
+        want = make_env((0., 0., 0.) if args.eval_only else None)
+        dims = checkpoint_obs_dims(restore)
+        if dims.get('state', want.state_dim) != want.state_dim:
+            raise SystemExit(f"Checkpoint actor input is {dims['state']} but history {history} gives "
+                             f'{want.state_dim}; expand the checkpoint (scripts/expand_obs_checkpoint.py) '
+                             'or pass matching --history-steps')
+        del want
+
     if not args.eval_only:
         env = make_env()
         n, mb, unroll, saves, epochs = (4, 2, 4, 2, 1) if args.smoke else (
@@ -287,7 +345,8 @@ def main():
             'v3_stage_sha256': hashlib.sha256(args.v3_stage.read_bytes()).hexdigest()
                 if args.v3_stage is not None else None,
             'environment': env._config.to_dict(), 'foot_pair_friction': 1.0,
-            'actor_observation_dim': 103, 'action_dim': env.action_size,
+            'actor_observation_dim': getattr(env, 'state_dim', 103), 'action_dim': env.action_size,
+            'history': history,
             'playground_commit': '124a73fa3303f75a62f8fe04d329b829ed0ebdfb',
             'menagerie_commit': mjx_env.MENAGERIE_COMMIT_SHA,
             'warm_start': str(restore) if restore else None,
@@ -338,13 +397,21 @@ def main():
         raise SystemExit(str(exc)) from exc
     # periodic_v3 also reports the error of the ~1 s (one gait cycle) averaged velocity.
     window = int(round(1.0 / env.dt)) if args.reward_profile == 'periodic_v3' else None
+    recovery = {}
+    perturb = getattr(env, 'perturbation', None)
+    if perturb is not None and perturb.push_s is not None and not args.smoke:
+        recovery = dict(recovery_from_step=int(round(perturb.push_s / env.dt)),
+                        recovery_threshold=max(0.08, 0.2 * math.hypot(command[0], command[1])))
+    elif perturb is not None and perturb.friction_after is not None and not args.smoke:
+        recovery = dict(recovery_from_step=int(round(perturb.switch_s / env.dt)),
+                        recovery_threshold=max(0.08, 0.2 * math.hypot(command[0], command[1])))
     if args.terrain == 'mixed':
         def trial(key, lane):
             return evaluate_trial(env, policy, key, horizon, reset=lambda rng: env.reset_on_lane(rng, lane),
                                   window_steps=window)
     else:
         def trial(key, lane):
-            return evaluate_trial(env, policy, key, horizon, window_steps=window)
+            return evaluate_trial(env, policy, key, horizon, window_steps=window, **recovery)
     evaluate = jax.jit(jax.vmap(trial, in_axes=(0, None)))
     digest = checkpoint_sha256(restore)
     run.mkdir(parents=True, exist_ok=True)
@@ -366,6 +433,14 @@ def main():
             report['lift_touch_fraction'] = float(g[2]) / alive_steps
             report['mean_swing_apex_m'] = float(g[3] / g[4]) if g[4] > 0 else 0.
             report['swings_counted'] = int(g[4])
+        if recovery:
+            start = recovery['recovery_from_step']
+            rec_steps = groups[4]
+            ok = rec_steps < horizon - start
+            report['recovery_from_s'] = start * env.dt
+            report['recovery_threshold_mps'] = recovery['recovery_threshold']
+            report['recovered_fraction'] = float(ok.mean())
+            report['mean_recovery_s'] = float(rec_steps[ok].mean() * env.dt) if ok.any() else None
         gate_a = stage is None and category is None and command == (0.5, 0.0, 0.0) and args.reward_profile == 'reference'
         if not gate_a:
             report.pop('passed')
@@ -377,7 +452,9 @@ def main():
                           if args.reward_profile == 'humanlike' else None,
                       periodic_v3=env._config.periodic_v3.to_dict()
                           if args.reward_profile == 'periodic_v3' else None,
-                      eval_mode=args.eval_mode,
+                      eval_mode=args.eval_mode, eval_scenario=args.eval_scenario,
+                      eval_perturbation=None if perturb is None else dataclasses.asdict(perturb),
+                      history=history,
                       terrain=terrain_metadata, category=category, eval_seed=eval_seed, command=list(command),
                       command_frame='world_xy' if stage is not None or args.eval_world or category == 'steep_slopes_obstacles' else 'pelvis_xy',
                       error_cap_mps=FALL_ERROR_MPS,
