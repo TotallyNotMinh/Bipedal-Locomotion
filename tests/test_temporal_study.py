@@ -56,6 +56,13 @@ def test_robust_stage_file_parses_and_holds_out_eval_friction():
     assert stage.to_dict()['friction_range'] == list(stage.friction_range)
 
 
+def test_eval_scenarios_disable_random_stage_pushes():
+    stage = V3Stage(push=True)
+    assert G1PeriodicV3(stage)._config.push_config.enable
+    for scenario in ('nominal', 'push'):
+        assert not G1PeriodicV3(stage, perturbation=EVAL_SCENARIOS[scenario])._config.push_config.enable
+
+
 def test_obs_and_privileged_sizes_grow_by_history(env, rollout):
     assert env.state_dim == STATE_DIM + K * FRAME_DIM and env.privileged_dim == PRIVILEGED_DIM + K * FRAME_DIM
     for s in rollout:

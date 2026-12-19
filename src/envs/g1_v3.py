@@ -227,7 +227,9 @@ class G1PeriodicV3(G1M1):
         self.reward_profile = v3.REWARD_VERSION
         cfg = self._config
         cfg.reward_config.scales = config_dict.ConfigDict(dict(v3.SCALES))
-        cfg.push_config.enable = bool(stage.push)
+        # An evaluation scenario fixes the perturbation (friction schedule, one scripted push),
+        # so the stage's random training pushes are off; otherwise 'nominal' would be pushed too.
+        cfg.push_config.enable = bool(stage.push) and self.perturbation is None
         cfg.push_config.magnitude_range = list(stage.push_magnitude)
 
         m = self._mj_model
