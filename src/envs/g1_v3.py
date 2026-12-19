@@ -138,6 +138,10 @@ class V3Stage:
     # Per-stage overrides of reward GaitConfig fields (e.g. a looser tracking
     # sigma in S1 so a from-scratch policy gets gradient toward moving).
     gait_overrides: dict = field(default_factory=dict)
+    # Pelvis-height target (m above the ground) for the pelvis_height reward. None keeps the
+    # 'knees_bent' keyframe height (0.755 m, knees at 38 deg), which rewards a crouched gait;
+    # 0.78 m corresponds to about 23 deg of knee flexion. Observations are unaffected.
+    nominal_height: float | None = None
 
     def __post_init__(self):
         # Stages written before v3.7 have no single-leg keys: default them to 0.
@@ -169,6 +173,10 @@ class V3Stage:
             raise ValueError('single_lift_left_prob must be in [0, 1]')
         if not 0 <= self.friction_switch_prob <= 1:
             raise ValueError('friction_switch_prob must be in [0, 1]')
+        if self.nominal_height is not None:
+            object.__setattr__(self, 'nominal_height', float(self.nominal_height))
+            if not 0.5 <= self.nominal_height <= 0.85:
+                raise ValueError('nominal_height must be in [0.5, 0.85] m')
         if not (0 <= self.reset_noise <= 1 and 0 <= self.walk_yaw_probability <= 1
                 and 0 < self.max_tilt_deg < 90 and self.linear_accel > 0 and self.yaw_accel > 0):
             raise ValueError('reset_noise/yaw probability in [0,1], tilt in (0,90), positive ramps')
@@ -262,7 +270,8 @@ class G1PeriodicV3(G1M1):
         d = mujoco.MjData(m)
         mujoco.mj_resetDataKeyframe(m, d, m.keyframe('knees_bent').id)
         mujoco.mj_forward(m, d)
-        self.nominal_height = float(d.xpos[self._pelvis_id][2])
+        self.keyframe_height = float(d.xpos[self._pelvis_id][2])
+        self.nominal_height = self.keyframe_height if stage.nominal_height is None else stage.nominal_height
         self.nominal_torso_pitch = float(np.arcsin(np.clip(-d.xmat[self._torso_id].reshape(3, 3)[2, 0], -1, 1)))
 
         probs = stage.mode_probabilities

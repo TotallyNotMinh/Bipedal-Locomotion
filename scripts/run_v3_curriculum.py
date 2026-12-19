@@ -195,7 +195,20 @@ def main():
     p.add_argument('--seed', type=int, default=42)
     p.add_argument('--stop-after', choices=ORDER,
                    help='Halt once this stage passes (e.g. S3: base checkpoint for the temporal study)')
+    p.add_argument('--stage-file', action='append', default=[], metavar='STAGE=PATH',
+                   help='Train and evaluate STAGE with this config instead of configs/stages/periodic_v3_STAGE.json '
+                        '(e.g. S3=configs/stages/periodic_v3_S3_style.json); repeatable')
+    p.add_argument('--min-blocks', type=int, default=1,
+                   help='A stage cannot pass before this many blocks (style fine-tunes that already pass the gates)')
     a = p.parse_args()
+    stage_files = {}
+    for item in a.stage_file:
+        stage_id, sep, path = item.partition('=')
+        if not sep or stage_id not in ORDER or not Path(path).is_file():
+            p.error(f'--stage-file needs STAGE=PATH with STAGE in {ORDER} and an existing file: {item}')
+        stage_files[stage_id] = Path(path).resolve()
+    if a.min_blocks < 1:
+        p.error('--min-blocks must be >= 1')
     run = a.run_dir.resolve()
     run.mkdir(parents=True, exist_ok=True)
     state_path = run / 'state.json'
@@ -213,7 +226,7 @@ def main():
             log(run, 'STOP file found; halting.')
             return 0
         stage = state['stage']
-        stage_file = ROOT / f'configs/stages/periodic_v3_{stage}.json'
+        stage_file = stage_files.get(stage, ROOT / f'configs/stages/periodic_v3_{stage}.json')
         cases = [c for s in ORDER[:ORDER.index(stage) + 1] for c in CASES[s]]
         if state.get('pending_eval'):
             # Interrupted after training (e.g. power loss during evals): evaluate
@@ -235,6 +248,9 @@ def main():
         state['history'].append(dict(stage=stage, block=state['block'], checkpoint=str(checkpoint),
                                      results=results, score=list(new)))
         all_passed = all(r['passed'] for r in results.values())
+        if all_passed and state['block'] < a.min_blocks:
+            log(run, f'{stage} block {state["block"]}: gates pass, but --min-blocks {a.min_blocks} not reached')
+            all_passed = False
         if improved(new, state['best']):
             state['best'], state['stale'] = list(new), 0
         else:

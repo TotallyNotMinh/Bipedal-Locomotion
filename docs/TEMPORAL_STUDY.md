@@ -81,6 +81,42 @@ $PYTHON scripts/train_kaggle.py --eval-only --restore <checkpoint> \
 The history setting is read from the checkpoint's `m1_config.json`. The script refuses a
 `--history-steps` that does not match the checkpoint's input size.
 
+## Optional: gait-style fine-tune (S3_style), after the study
+
+A gait probe of the S2 policy found three differences from human walking:
+
+- the stance knees bend 41–48°;
+- at 1 m/s the robot takes 157 steps/min;
+- at 0.5 m/s the arms barely swing.
+
+The reward causes this. The pelvis-height target comes from the `knees_bent` keyframe (0.755 m, with
+the knees at 38°). The knee penalty only starts at 1.0 rad (57°), so it never applies.
+`configs/stages/periodic_v3_S3_style.json` makes these changes:
+
+| Setting | S3 | S3_style |
+|---|---|---|
+| Pelvis-height target | 0.755 m (keyframe) | 0.78 m (knees at about 23°) |
+| `knee_stance_max` | 1.0 rad | 0.5 rad |
+| Gait clock (`walk_freq_base` + `walk_freq_gain` × speed) | 1.0 + 0.3 × v Hz | 0.85 + 0.2 × v Hz |
+| `arm_gain_walk` | 0.5 | 0.8 |
+| `lambda_style` | 0.8 | 1.0 |
+
+Observations and actions are the same as in S3, so the S3 checkpoint warm-starts directly. The S1–S3 gates
+still apply. `--min-blocks 2` forces at least two blocks of training, even if the gates already pass after
+the first.
+
+```bash
+$PYTHON -u scripts/run_v3_curriculum.py --run-dir runs/style --start-stage S3 \
+  --init-checkpoint <S3 passed_checkpoint> --stage-file S3=configs/stages/periodic_v3_S3_style.json \
+  --gamma 0.97 --seed 7 --min-blocks 2 --max-blocks 4 --patience 3 --stop-after S3
+# compare the gait before and after
+$PYTHON scripts/probe_v3_policy.py --checkpoint <style checkpoint> \
+  --stage configs/stages/periodic_v3_S3_style.json --cases fwd0p5 fwd1p0 back0p4 left0p3 turn --out runs/style/probe.json
+```
+
+Use the style policy only for the demo and gait figures, and label it in every video. The M1/M2/M3
+results all come from the unchanged S3 base policy.
+
 ## Results
 
 Fill in from `runs/study/analysis/table.md` and `retention.md` after the run.

@@ -108,3 +108,17 @@ if __name__ == "__main__":
     test_prerequisite_gated_unlocking()
     test_targeted_intervention_with_patience()
     print("All prerequisite health-check and targeted intervention tests with patience passed successfully!")
+
+
+def test_v3_curriculum_rejects_bad_stage_file_and_min_blocks(tmp_path):
+    import subprocess
+    import sys
+    from pathlib import Path
+    script = Path(__file__).resolve().parents[1] / 'scripts/run_v3_curriculum.py'
+    for extra in (['--stage-file', 'S9=configs/stages/periodic_v3_S3_style.json'],
+                  ['--stage-file', 'S3=does/not/exist.json'],
+                  ['--min-blocks', '0']):
+        r = subprocess.run([sys.executable, str(script), '--run-dir', str(tmp_path / 'run'), *extra],
+                           capture_output=True, text=True)
+        assert r.returncode == 2, (extra, r.stderr)
+    assert not (tmp_path / 'run').exists()
