@@ -41,7 +41,12 @@ Commands: walk 0.5 m/s, walk 1.0 m/s, run 2.0 m/s. Metrics: survival, error of t
 velocity, share of episodes that recover, and time to recover. "Recovered" means the 1 s-averaged
 velocity error is back under the gate limit, max(0.08, 0.2·|v|), and stays there.
 
-Three seeds per model; tables report mean ± std over seeds with each seed's value shown.
+Five seeds per model (the plan had three; two were added on 2026-12-20 because the first
+seeds showed no clear difference). Tables report mean ± std over seeds with each seed's value shown.
+
+**Evaluation scenarios fix the perturbation.** When `--eval-scenario` is given, the stage's random
+training pushes are switched off, so `nominal` is clean and `push` has exactly one scripted push
+(fix `e0b70cc`; before it, T_robust's random pushes also ran during every evaluation).
 
 ## Running it
 
@@ -52,6 +57,7 @@ $PYTHON -u scripts/run_v3_curriculum.py --run-dir runs/curriculum --start-stage 
 #    it halts once S3 passes; the S3 checkpoint is "passed_checkpoint" in runs/curriculum/state.json
 
 # 2. The study: 3 models x 3 seeds x 2 blocks, then the evaluation matrix
+#    (more seeds later: run the same command with --seeds 5; finished jobs are skipped)
 $PYTHON -u scripts/run_temporal_study.py --run-dir runs/study \
   --base-checkpoint runs/curriculum/S3_blockNN/train/checkpoints/000049152000
 
@@ -119,7 +125,42 @@ results all come from the unchanged S3 base policy.
 
 ## Results
 
-Fill in from `runs/study/analysis/table.md` and `retention.md` after the run.
+Final tables: `runs/study/analysis/table.md` and `retention.md` (fill in after the 5-seed run).
+
+### Run log (AWS g5.2xlarge, A10G)
+
+| Date (UTC) | Event |
+|---|---|
+| 2026-12-18 16:34 | Curriculum S1→S3 started (`scripts/aws/run_curriculum.sh`, seed 42, γ 0.97) |
+| 2026-12-18 19:27 | S1 passed at block 3 |
+| 2026-12-19 04:32 | S2 passed at block 7 (back0p4 and left0p3 were the last to pass) |
+| 2026-12-19 11:23 | **S3 passed at block 5**: run2p0 flight 0.4 % (block 1) → 6.8 % (block 4) → 14.1 % (block 5), double support 0.8 %. Base = `runs/curriculum/S3_block05/train/checkpoints/000049152000` |
+| 2026-12-19 12:18 | Study started (`scripts/aws/run_study.sh`); sanity check OK (walk0p5 survival 0.90 / 0.90 / 0.90, error 0.139 / 0.134 / 0.135) |
+| 2026-12-19 14:20 | Found that random stage pushes leaked into evaluation; fixed in `e0b70cc`. Only the base evaluation was affected; it is redone after the study (old results kept in `runs/study/base/eval_with_random_pushes`) |
+| 2026-12-20 09:30 | Two more seeds queued: `scripts/aws/after_study.sh` waits for the 3-seed run, re-evaluates the base, then runs `scripts/aws/run_study_5seeds.sh` |
+
+One block (49 M steps) takes about 42–45 min on the A10G (about 23 k steps/s); evaluating one job
+(19 cells) takes about 95 min, so one (model, seed) job takes about 3 h.
+
+### Preliminary results (seeds 0 and 1, survival)
+
+| Scenario | Command | M1 | M2 (noise) | M3 (history) |
+|---|---|---|---|---|
+| nominal | all three | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| low_friction (μ 0.25) | walk 1.0 | 0.96 / 0.98 | 0.94 / 0.97 | 0.98 / 0.99 |
+| low_friction | run 2.0 | 0.28 / 0.56 | 0.33 / 0.29 | 0.35 / 0.40 |
+| friction_switch | all three | ≈ 1.00 | ≈ 1.00 | ≈ 1.00 |
+| push | walk 0.5 | 0.78 / 0.79 | 0.61 / 0.73 | 0.91 / 0.68 |
+| push | walk 1.0 | 0.84 / 0.80 | 0.78 / 0.84 | 0.85 / 0.72 |
+| push | run 2.0 | 0.95 / 0.90 | 0.87 / 0.87 | 0.93 / 0.90 |
+
+Early reading, not a conclusion:
+
+- Fine-tuning under T_robust helps all three models a lot.
+- Retention holds: every S1–S3 gate passes except M2_s1 left0p3 (survival 0.91).
+- The M1–M3 gap is smaller than the seed-to-seed spread so far.
+- M2 tends to be the weakest under pushes.
+- `friction_switch` (1.0 → 0.3, inside the training range) is too easy to separate the models; say so in the talk.
 
 ## Scope: what was not done, and why
 

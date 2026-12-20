@@ -1,0 +1,13 @@
+[Unit]
+Description=Telegram training notifier
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+ExecStart=/usr/bin/python3 /home/ubuntu/Bipedal-Locomotion/scripts/notify_telegram.py --loop
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,6 @@
 # Project plan: Temporal context for robust bipedal locomotion
 
-_As of 2026-12-17_
+_As of 2026-12-17; status updated 2026-12-20. Presentation: **2027-01-11**._
 
 ## Summary
 
@@ -8,9 +8,25 @@ We propose a controlled experiment that tests whether giving a walking policy a 
 its recent observations makes it more robust to changes it cannot see directly: floor friction and
 external pushes. The study builds on our existing gait-clock curriculum for the Unitree G1
 humanoid (MuJoCo Playground / MJX, PPO). It compares three policies under identical training
-budgets, each trained with three random seeds, and evaluates them on four perturbation scenarios.
+budgets, each trained with five random seeds (three in the original plan), and evaluates them on four perturbation scenarios.
 The work needs about 1–1.5 GPU-days on a single data-centre GPU and fits within the remaining 5–10
 days before the presentation.
+
+## Status update (2026-12-20)
+
+- **Compute:** AWS `g5.2xlarge` (A10G 24 GB) in us-east-1. L40S had no capacity. One 49 M-step
+  block takes about 45 min, and one (model, seed) job about 3 h including evaluation.
+- **Base policy:** retrained. S1 passed at block 3, S2 at block 7, S3 at block 5 (2026-12-19).
+- **Study:**
+    - Started 2026-12-19; the sanity check passed (all three models start identical).
+    - With the presentation on 2027-01-11, the study was extended from 3 to **5 seeds**: the first two
+      seeds showed no clear M3 advantage, and more seeds make either conclusion firmer.
+    - Expected to finish on 2026-12-21. Preliminary numbers: [TEMPORAL_STUDY.md](TEMPORAL_STUDY.md#results).
+- **Evaluation fix:** the stage's random training pushes were active during evaluation. This was
+  fixed before any fine-tuned model was evaluated, and the base evaluation is redone.
+- **Demo-only extra:** `S3_style`, a short fine-tune for a less crouched, slower-cadence gait. It is
+  used only for gait videos and is labelled as such. It never enters the M1/M2/M3 comparison.
+  Imitation-based methods (AMP, motion capture) are future work.
 
 ## Background and current progress
 
@@ -90,7 +106,7 @@ Each model is fine-tuned for about 98 M environment steps (2 training blocks) on
 - a 50% chance of a friction switch at a random time during the episode;
 - random pushes of 0.1–1.0 m/s.
 
-The design is 3 models × 3 seeds, giving 9 training runs. The discount factor is inherited from the
+The design is 3 models × 5 seeds, giving 15 training runs (originally 3 seeds, 9 runs). The discount factor is inherited from the
 base checkpoint, so the critic's value scale does not change.
 
 ### Evaluation
@@ -134,7 +150,7 @@ phase 1.
 
 ## Deliverables
 
-1. **Results:** a table of every metric for M1, M2 and M3 in each scenario (mean ± std over 3
+1. **Results:** a table of every metric for M1, M2 and M3 in each scenario (mean ± std over 5
    seeds), plus bar charts with individual seeds shown.
 2. **Curriculum figures:** learning curves, gate tests passed per training block, and gait
    statistics (flight time, foot clearance, contacts).
@@ -161,7 +177,7 @@ architecture.
   will be added if GPU time remains.
 - **Limited perturbation types.** Only friction and pushes are perturbed. Mass, motor strength and
   sensor latency are not varied.
-- **Few seeds.** Three seeds per model give a reasonable estimate of variance but limited
+- **Few seeds.** Five seeds per model give a reasonable estimate of variance but limited
   statistical power. Results will be reported with their spread, not as significance claims.
 
 ## Risks and mitigations

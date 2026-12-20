@@ -150,3 +150,78 @@ với các checkpoint vừa tải về.
 
 Nếu không xin được quota G hoặc region hết L40S, dùng **`g5.2xlarge`** (A10G 24 GB). Máy này chậm
 hơn khoảng 2–3 lần, nên giảm số seed của study xuống còn 2.
+
+## Thực tế đã chạy (12/2026)
+
+Hai lỗi gặp khi tạo máy: quota chỉ có ở us-east-1, và g6e (L40S) báo *Insufficient capacity*. Vì
+vậy đã dùng **`g5.2xlarge`** (A10G 24 GB, 8 vCPU, 30 GB RAM), cùng AMI *Deep Learning OSS Nvidia
+Driver AMI GPU PyTorch (Ubuntu 26.04)*. Ổ 200 GB, thêm swap 48 GB (`/swapfile`).
+
+- **Tốc độ:** khoảng 23k bước/s.
+    - 1 block (49M bước) mất khoảng 42–45 phút.
+    - 1 gate test mất khoảng 5 phút.
+    - 1 job của study (2 block cộng 19 bài đánh giá) mất khoảng 3 giờ.
+- **Script chạy trên server**, nằm trong `scripts/aws/`, chép ra thư mục gốc repo trên server rồi
+  chạy trong tmux:
+
+| Script | tmux session | Việc |
+|---|---|---|
+| `run_curriculum.sh` | `train` | S1→S3, dừng khi S3 pass |
+| `run_study.sh` | `study` | Study 3 seed từ checkpoint S3 |
+| `after_study.sh` | `after_study` | Chờ `study` xong, đánh giá lại base, rồi chạy `run_study_5seeds.sh` (thêm seed 3–4) |
+
+```bash
+cp scripts/aws/run_study.sh . && tmux new -d -s study ./run_study.sh
+tmux ls                       # các job đang chạy
+tmux attach -t study          # xem trực tiếp, thoát bằng Ctrl+B rồi D
+```
+
+Log nằm ở `runs/<run>/curriculum.log` và `logs/*_console.log`.
+
+### Báo tiến độ qua Telegram
+
+`scripts/notify_telegram.py` chỉ dùng thư viện chuẩn của Python, không cần cài thêm gì. Nó:
+- chuyển tiếp từng dòng mới của `runs/curriculum/curriculum.log` và `runs/study/curriculum.log`;
+- trả lời lệnh `/status`;
+- gửi heartbeat 3 giờ một lần;
+- báo khi không còn tmux session nào.
+
+Ý nghĩa biểu tượng:
+
+| Biểu tượng | Ý nghĩa |
+|---|---|
+| ✅ | Một bài test đạt |
+| ❌ | Một bài test chưa đạt. Bình thường trong lúc stage đang train |
+| 🎉 | Stage pass, hoặc study xong |
+| ⚠️ | Lỗi thật: crash hoặc supervisor dừng |
+
+Cài đặt:
+
+```bash
+# 1. Tạo bot với @BotFather, nhắn bot một tin, lấy chat id từ
+#    https://api.telegram.org/bot<TOKEN>/getUpdates
+printf 'TG_TOKEN=<token>\nTG_CHAT_ID=<chat id>\n' > ~/.tg_notify.env && chmod 600 ~/.tg_notify.env
+python3 scripts/notify_telegram.py --test            # gửi thử một tin
+# 2. Chạy nền như một service, tự khởi động lại:
+sudo cp scripts/aws/tg-notify.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now tg-notify
+```
+
+**Không commit token.** Token chỉ nằm trong `~/.tg_notify.env` trên server. Nếu lộ, gửi `/revoke`
+cho @BotFather.
+
+### Sự cố thường gặp
+
+- **SSH `Permission denied (publickey)`:** sai file `.pem`, vì instance được tạo với key pair khác.
+  Dùng thêm `-o IdentitiesOnly=yes`. File key phải có quyền `chmod 400`.
+- **SSH `Connection timed out`:**
+    - Thường do IP nhà đổi, trong khi Security Group chỉ cho phép "My IP". Vào EC2 → Security →
+      Inbound rules → SSH → Source = My IP.
+    - Nếu instance đã bị stop thì Public IP cũng đổi theo.
+    - Job vẫn chạy bình thường trong lúc này. Dùng `/status` trên Telegram để kiểm tra.
+- **`git pull` báo lỗi "untracked files would be overwritten":** đó là các file đã `scp` lên tay.
+  So sánh với bản trong repo, rồi xóa hoặc dời file đó đi trước khi pull.
+- **Tránh đổi code trong lúc study đang chạy.** Mỗi block khởi động lại Python và đọc code mới.
+  Chỉ pull những bản sửa không làm đổi quá trình train.
+- **Nhớ tắt instance khi xong việc**, vì g5.2xlarge tốn khoảng $1.2/giờ. Trước khi tắt, chạy
+  rsync để lấy `runs/` về máy.

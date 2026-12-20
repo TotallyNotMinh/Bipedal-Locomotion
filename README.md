@@ -26,6 +26,10 @@ and every stage must keep passing all earlier stages' tests.
 All S1–S3 tests still pass at S4 (retention), with walking steps ~12 cm and running steps ~16 cm.
 Backward walking reaches ~1.0 m/s (trained to 0.6 m/s).
 
+**Retrain for the temporal study (Dec 2026, AWS A10G):** S1 passed at block 3, S2 at block 7,
+S3 at block 5 (2.0 m/s run with 14 % flight, 0.8 % double support). The old checkpoints were not
+available, so this S3 checkpoint is the base of the study.
+
 Details of every reward term, each stage's settings, and every fix made along the way:
 **[docs/REWARD_AND_CURRICULUM.md](docs/REWARD_AND_CURRICULUM.md)**.
 
@@ -34,7 +38,7 @@ Details of every reward term, each stage's settings, and every fix made along th
 ## Temporal-context study (M1 / M2 / M3)
 
 Does a short observation history help when the robot cannot see what changed, such as the floor
-getting slippery or a push? Three models fine-tune from the same S3 checkpoint, with 3 seeds each:
+getting slippery or a push? Three models fine-tune from the same S3 checkpoint, with 5 seeds each:
 
 - **M1**: the current input.
 - **M2**: the input plus noise of the same size as M3's history. This is the capacity control: same network size, but the extra inputs carry no information.
@@ -43,6 +47,11 @@ getting slippery or a push? Three models fine-tune from the same S3 checkpoint, 
 They train under random pushes and friction changes, and are evaluated at low friction (lower
 than in training), under a friction switch, and with a sideways push. Design, commands and the
 scope of what was not done: **[docs/TEMPORAL_STUDY.md](docs/TEMPORAL_STUDY.md)**.
+
+**Status (2026-12-20):** running on AWS. Seeds 0–1 are done. Seeds 3–4 are queued, and the
+full results are expected on 2026-12-21. Preliminary numbers and the run log are in
+TEMPORAL_STUDY.md. Server launch scripts: `scripts/aws/`; Telegram progress bot:
+`scripts/notify_telegram.py`.
 
 Presentation tools:
 
