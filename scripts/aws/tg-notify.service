@@ -5,7 +5,7 @@ Wants=network-online.target
 
 [Service]
 User=ubuntu
-ExecStart=/usr/bin/python3 /home/ubuntu/Bipedal-Locomotion/scripts/notify_telegram.py --loop
+ExecStart=/usr/bin/python3 /home/ubuntu/Bipedal-Locomotion/scripts/notify_telegram.py --loop --runs /home/ubuntu/Bipedal-Locomotion/runs/curriculum /home/ubuntu/Bipedal-Locomotion/runs/study /home/ubuntu/Bipedal-Locomotion/runs/style
 Restart=always
 RestartSec=30
 

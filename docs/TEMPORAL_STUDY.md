@@ -125,7 +125,46 @@ results all come from the unchanged S3 base policy.
 
 ## Results
 
-Final tables: `runs/study/analysis/table.md` and `retention.md` (fill in after the 5-seed run).
+**Finished 2026-12-21 12:10 UTC (5 seeds × 3 models, base re-evaluated without random pushes).**
+Full tables and plots: [`results/temporal_study/`](results/temporal_study/) (`table.md`, `retention.md`,
+`results.csv`, `survival.png`, `error.png`, `mean_recovery_s.png`, `recovered_fraction.png`, `summary.json`).
+
+### Final results: survival, mean ± std over 5 seeds
+
+| Scenario | Command | Base (before) | M1 | M2 (noise) | M3 (history) |
+|---|---|---|---|---|---|
+| nominal | walk 0.5 / 1.0 / run 2.0 | 100 / 100 / 99 % | 100 % | 100 % | 100 % |
+| low_friction μ 0.25 (unseen) | walk 1.0 | 61 % | 98 ± 2 % | 96 ± 2 % | 98 ± 1 % |
+| low_friction | run 2.0 | 7 % | **41 ± 12 %** | 32 ± 6 % | 38 ± 4 % |
+| friction_switch 1.0 → 0.3 | all | 96–99 % | ≈ 100 % | ≈ 100 % | ≈ 100 % |
+| push 1 m/s sideways | walk 0.5 | 54 % | 77 ± 3 % | 70 ± 5 % | 77 ± 9 % |
+| push | walk 1.0 | 67 % | 81 ± 2 % | 80 ± 3 % | 78 ± 5 % |
+| push | run 2.0 | 79 % | 93 ± 2 % | 90 ± 3 % | 93 ± 3 % |
+
+Retention (S1–S3 gates at nominal friction): M1 50/50, M3 50/50, M2 48/50 (left0p3 failed for seeds 1 and 3).
+
+### Conclusions
+
+1. **H1 not supported.** A 5-step observation history (M3) gives no measurable gain over the
+   same policy without it (M1). Every M1–M3 difference is within one standard deviation over seeds.
+   This holds for survival, tracking error and recovery time, in every scenario.
+2. **The capacity control matters.** Adding uninformative inputs (M2) slightly *hurts*:
+    - lower survival under pushes and on the slippery floor;
+    - slower recovery after the friction switch at walk 0.5 (5.0 s against 2.1 s for M1);
+    - the only retention failures.
+
+   So a bigger input layer by itself is not a free win. M3 matching M1 means the history carries
+   *some* signal that offsets this cost, but not enough to beat M1.
+3. **Robust fine-tuning (domain randomisation) is the big effect.** All three models improve
+   strongly over the base. On the unseen slippery floor, walk 1.0 rises from 61 % to 98 % and run
+   2.0 from 7 % to about 40 %. Under a push at walk 0.5, survival rises from 54 % to 77 %.
+4. **Limits of this conclusion:**
+    - K = 5 (0.1 s) only;
+    - stacked inputs only (no encoder or recurrence);
+    - 2 fine-tuning blocks only (98 M steps);
+    - `friction_switch` (to μ 0.3, inside the training range) is too easy to separate the models.
+
+   Longer histories, a history encoder (M4) and longer training are the natural next tests.
 
 ### Run log (AWS g5.2xlarge, A10G)
 
