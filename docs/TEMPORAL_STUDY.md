@@ -126,7 +126,7 @@ results all come from the unchanged S3 base policy.
 ## Results
 
 **Finished 2026-12-21 12:10 UTC (5 seeds × 3 models, base re-evaluated without random pushes).**
-Full tables and plots: [`results/temporal_study/`](results/temporal_study/) (`table.md`, `retention.md`,
+Full tables and plots: [`study_results/`](study_results/) (`table.md`, `retention.md`,
 `results.csv`, `survival.png`, `error.png`, `mean_recovery_s.png`, `recovered_fraction.png`, `summary.json`).
 
 ### Final results: survival, mean ± std over 5 seeds
