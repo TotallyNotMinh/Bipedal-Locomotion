@@ -123,6 +123,34 @@ $PYTHON scripts/probe_v3_policy.py --checkpoint <style checkpoint> \
 Use the style policy only for the demo and gait figures, and label it in every video. The M1/M2/M3
 results all come from the unchanged S3 base policy.
 
+### S3_style result (2026-12-21)
+
+Run log:
+- passed at block 2: all 8 S1–S3 gates pass, and run2p0 has 17 % flight;
+- checkpoint `runs/style/S3_block02/train/checkpoints/000049152000`;
+- probes: `study_results/probe_base.json` and `probe_style.json`.
+
+| Walk 0.5 / 1.0 m/s | Before (S3 base) | S3_style | Human reference |
+|---|---|---|---|
+| Mean knee flexion | 46° / 46° | **34° / 35°** | about 15–25° |
+| Cadence (steps/min) | 138 / 159 | **114 / 144** | about 100–120 |
+| Double support | 26 % / 24 % | 21 % / 16 % | about 20 % |
+| Arm–leg coupling (contralateral corr.) | −0.07 / +0.12 | **+0.77 / +0.81** | strongly positive |
+| Pelvis height | 0.75 m | 0.77 m | — |
+
+The gait is clearly less crouched, slower-stepping and has real arm swing, though the knees are
+still more bent than a human's. The running gait is unchanged (flight 15 → 18 %). Demo only:
+not part of the M1/M2/M3 comparison.
+
+Videos are in `runs/videos/` on the server, and `runs/aws/videos/` locally:
+
+| File | Content |
+|---|---|
+| `gait_walk0p5.mp4`, `gait_walk1p0.mp4` | Base vs S3_style |
+| `slippery_base_vs_M1.mp4` | μ 0.25, before vs after robust fine-tune |
+| `push_M1_vs_M3.mp4` | M1 vs M3 under the same push |
+| `run2p0.mp4` | Running at 2.0 m/s |
+
 ## Results
 
 **Finished 2026-12-21 12:10 UTC (5 seeds × 3 models, base re-evaluated without random pushes).**
