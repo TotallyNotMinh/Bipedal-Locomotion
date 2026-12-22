@@ -1,13 +1,24 @@
-# Does a humanoid need a short memory to walk robustly?
+# Comparing humanoid locomotion policies across terrain conditions
 
 Unitree G1 humanoid (29 actuators) in MuJoCo Playground / MJX, trained with Brax PPO
-(asymmetric actor–critic, MLP 512-256-128). The project asks whether giving the policy a short
-history of its own observations helps it cope with things it cannot see: floor friction, pushes,
-and terrain.
+(asymmetric actor–critic, MLP 512-256-128). The project compares policies that differ only in
+their actor input, on many terrain conditions:
+
+| Model | Actor input |
+|---|---|
+| M1 | current observation (blind) |
+| M2 | + noise inputs (capacity control) |
+| M3 | + observation history (0.5 s on terrain) |
+| M_oracle | + 35-point height scan around the robot |
+
+Terrain types (legged_gym-style tiles, 10 difficulty levels, tested beyond the training range):
+flat, slope up / down, rough, rough slope, stairs up / down. The result is a performance map
+(model × terrain type × difficulty). A first study on flat ground with friction changes and pushes
+found no difference between M1, M2 and M3.
 
 - **Project direction and what is presented:** [docs/PLAN.md](docs/PLAN.md) (Vietnamese)
 - **Where the project is now:** [docs/PROGRESS.md](docs/PROGRESS.md) (Vietnamese)
-- **Friction / push study and follow-ups (design, results):** [docs/TEMPORAL_STUDY.md](docs/TEMPORAL_STUDY.md)
+- **Flat-ground study (friction / push) and follow-ups A, B:** [docs/TEMPORAL_STUDY.md](docs/TEMPORAL_STUDY.md)
 - **Reward and curriculum of the base policy:** [docs/REWARD_AND_CURRICULUM.md](docs/REWARD_AND_CURRICULUM.md)
 - **Report:** `report/main.tex` · **Slides:** `docs/presentation/`
 

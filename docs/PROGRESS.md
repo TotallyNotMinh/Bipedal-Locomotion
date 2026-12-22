@@ -7,7 +7,7 @@ _Cập nhật: 22/12/2026. Định hướng chung xem ở [PLAN.md](PLAN.md)._
 | 1 | Base policy (đi, đi mọi hướng, chạy) | ✅ Xong |
 | 2 | Study M1 / M2 / M3 dưới ma sát và cú đẩy, 5 seed | ✅ Xong |
 | 3 | Thí nghiệm A (history 0.5 s) và B (train lâu gấp 4) | 🔄 Đang chạy trên H100 |
-| 4 | Study trên địa hình (robot mù, có oracle) | 🔄 Đang viết code; môi trường địa hình đã có |
+| 4 | Bản đồ hiệu năng 4 model × 7 loại địa hình × mức khó | 🔄 Đang viết code; môi trường địa hình đã có |
 | — | Report, slide | 🟡 Có bản theo Phần 1–2; cập nhật sau Phần 3–4 |
 
 ---
@@ -37,9 +37,12 @@ _Cập nhật: 22/12/2026. Định hướng chung xem ở [PLAN.md](PLAN.md)._
 ## Phần 3: Thí nghiệm A + B 🔄
 
 - **Máy:** H100 80 GB (neo.fpt.ai), tmux session `ab`. Launcher: `scripts/fpt/run_followups.sh`.
-- **A:** M2 + M3 với history 25 bước, 3 seed, thư mục `runs/study_K25`. Bắt đầu 22/12 lúc 13:47.
+- **A:** M2 + M3 với history 25 bước, 3 seed, thư mục `runs/study_K25`. Chạy lại 22/12 lúc 14:26
+  (lần đầu bị chạy trùng hai bản). Dự kiến xong ~02:00 ngày 23/12.
 - **B:** M1 + M3, train 8 block, đo ở block 2 / 4 / 8, 3 seed, thư mục `runs/study_long`.
-  Tự chạy sau khi A xong.
+  Tự chạy sau khi A xong. Dự kiến xong ~15:30 ngày 24/12.
+- **Tốc độ trên H100:** 1 block ≈ 15 phút (74k bước/giây), 1 ca eval ≈ 4.4 phút.
+- **Theo dõi:** bot Telegram chạy trong tmux `tg` trên H100.
 - **Đã kiểm tra:**
   - eval base trên H100 khớp với số cũ (survival 100 %, sai số 0.051);
   - bản chạy thử ngắn của cả pipeline (K = 25, đo giữa chừng) đều pass.
@@ -67,11 +70,11 @@ _Cập nhật: 22/12/2026. Định hướng chung xem ở [PLAN.md](PLAN.md)._
 
 1. ✅ `scripts/train.py`: đã có `--eval-terrain TYPE D` và `--terrain-scan` (oracle).
 2. `expand_obs_checkpoint.py`: thêm input height scan cho critic khi warm-start từ base.
-3. `run_temporal_study.py`: thêm M_oracle và các bài test địa hình.
+3. `run_temporal_study.py`: thêm M_oracle và 19 ca test địa hình (6 loại × 3 mức + phẳng).
 4. Stage config `configs/stages/periodic_v3_T_terrain.json`: chỉ đi bộ 0.3–1.0 m/s, giữ ma sát và
    cú đẩy ngẫu nhiên.
-5. Đưa code lên H100, chạy thử ngắn, rồi **pilot** M1 và oracle sau khi A + B xong.
-6. Study chính: 4 model × 5 seed.
+5. Đưa code lên H100 sau khi B xong (24/12), chạy thử ngắn, rồi **pilot** M1 và oracle (25–27/12).
+6. Study chính: 4 model × 3 seed, K = 25 (30/12 – 05/01). Chi tiết ở PLAN.md mục 5.
 
 ## Hạ tầng
 

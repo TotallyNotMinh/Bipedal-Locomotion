@@ -1,6 +1,7 @@
 # Temporal-context study (M1 / M2 / M3)
 
-Parts 2 and 3 of [`PLAN.md`](PLAN.md): **does a short history of
+The flat-ground part of the project (parts 2 and 3 of [`PLAN.md`](PLAN.md)); the main part compares
+the same models on different terrains. Flat-ground question: **does a short history of
 observations help the G1 policy cope with dynamics it cannot see, such as a sudden change of
 floor friction or a push?**
 
