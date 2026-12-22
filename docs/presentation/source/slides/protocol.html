@@ -1,0 +1,26 @@
+<section id="protocol">
+<p class="eyebrow">Step 2 · The experiment</p>
+<h2>Train on random friction and pushes, test on harder cases</h2>
+<div class="row" style="flex:1;gap:48px;">
+<div class="card" style="flex:0 0 640px;"><p class="label">Fine-tuning, identical for all</p>
+<ul style="font-size:28px;line-height:1.5;color:var(--soft);margin:8px 0 0;padding-left:32px;">
+<li>Foot friction drawn from 0.3–1.2 each episode</li>
+<li>Half the episodes switch friction mid-way</li>
+<li>Random pushes every 5–10 s</li>
+<li>2 blocks (98 M steps), same seeds</li>
+<li><b>5 seeds × 3 models = 15 runs</b></li>
+</ul></div>
+<div style="flex:1;display:flex;flex-direction:column;">
+<table style="font-size:28px;color:var(--dark);width:100%;">
+<tr><th style="width:34%;">Test scenario</th><th>What happens</th></tr>
+<tr><td>Nominal</td><td>Friction 1.0, plus all S1–S3 gate tests</td></tr>
+<tr><td>Slippery</td><td>Friction 0.25, <b>lower than any training value</b></td></tr>
+<tr><td>Friction switch</td><td>1.0 → 0.3 at 5 s</td></tr>
+<tr><td>Side push</td><td>1 m/s sideways kick at 5 s</td></tr>
+</table>
+<p class="small" style="margin-top:24px;">Each scenario at walk 0.5, walk 1.0 and run 2.0 m/s; 100 episodes of 20 s per cell. Metrics: survival, speed error, recovery time.</p>
+</div>
+</div>
+<p class="pageno"></p>
+<aside>All three models get exactly the same fine-tuning: random foot friction between 0.3 and 1.2, a friction switch in half the episodes, and random pushes. The robot never observes the friction value. Then we test on four scenarios at three speeds. The slippery test uses friction 0.25, lower than anything in training, so it tests generalisation. Five seeds per model, fifteen runs in total, a hundred episodes per test cell.</aside>
+</section>

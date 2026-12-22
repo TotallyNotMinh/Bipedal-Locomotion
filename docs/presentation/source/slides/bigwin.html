@@ -1,0 +1,12 @@
+<section id="bigwin" class="accent">
+<p class="eyebrow">Finding 1</p>
+<h2>Training under random friction and pushes is the big win</h2>
+<div class="row" style="flex:1;align-items:center;gap:48px;">
+<div class="rise" style="--i:0;flex:1;"><p class="big" style="font-size:88px;">61 → 98 %</p><p class="body" style="color:#DCE8FA;margin-top:20px;">Survival walking 1 m/s on the unseen slippery floor</p></div>
+<div class="rise" style="--i:1;flex:1;"><p class="big" style="font-size:88px;">7 → 41 %</p><p class="body" style="color:#DCE8FA;margin-top:20px;">Survival running 2 m/s on the slippery floor</p></div>
+<div class="rise" style="--i:2;flex:1;"><p class="big" style="font-size:88px;">54 → 77 %</p><p class="body" style="color:#DCE8FA;margin-top:20px;">Survival after a 1 m/s side push at walk 0.5 m/s</p></div>
+</div>
+<p class="small" style="color:#DCE8FA;">Base S3 policy → M1 after fine-tuning; mean of 5 seeds. All three models improve by about the same amount.</p>
+<p class="pageno" style="color:#DCE8FA;"></p>
+<aside>First finding, and the biggest effect: domain randomisation. Fine-tuning under random friction and pushes makes the policy far more robust. Walking on a floor more slippery than anything seen in training goes from 61 to 98 percent survival. Running on it goes from 7 to about 40 percent. After a hard side push, 54 to 77 percent. And this holds for all three models, with or without memory.</aside>
+</section>

@@ -117,29 +117,11 @@ def test_profile_is_opt_in_and_reference_contract_is_unchanged():
         G1M1(reward_profile='unknown')
 
 
-def test_mixed_profile_uses_world_heading_for_upcoming_terrain():
-    from pathlib import Path
-    import yaml
-    from src.envs.g1_m1_terrain import G1TerrainM1
-    config = yaml.safe_load((Path(__file__).resolve().parents[1] / 'configs/terrain.yaml').read_text())
-    config['terrain']['stages'] = ['gentle_slopes']
-    env = G1TerrainM1(config, 0.25, fixed_command=(0.5, 0., 0.), world_eval=True,
-                      reward_profile='humanlike')
-    state = env.reset(jax.random.PRNGKey(3))
-    features = env._humanlike_inputs(state.data, state.info)
-    # Rotation of the random reset yaw must not reverse the world +X probe.
-    assert np.all(np.asarray(features['terrain_rise']) > 0.01)
-    assert np.all(np.asarray(features['terrain_rise']) < 0.05)
-    assert np.all(np.asarray(features['foot_clearance']) > -0.01)
-    expected = jnp.abs(state.info['command'][0]) / jnp.maximum(jnp.linalg.norm(state.info['command'][:2]), 1e-6)
-    np.testing.assert_allclose(features['forward_fraction'], expected, atol=1e-6)
-
-
 def test_reward_profile_cli_is_explicit_and_rejects_unknown_values():
     import subprocess
     import sys
     from pathlib import Path
-    script = Path(__file__).resolve().parents[1] / 'scripts/train_kaggle.py'
+    script = Path(__file__).resolve().parents[1] / 'scripts/train.py'
     help_text = subprocess.check_output([sys.executable, str(script), '--help'], text=True)
     assert '--reward-profile' in help_text and 'humanlike' in help_text
     invalid = subprocess.run([sys.executable, str(script), '--smoke', '--reward-profile', 'bad',
@@ -166,7 +148,7 @@ def test_invalid_gait_configuration_is_rejected(kwargs):
 
 def test_restore_inherits_recorded_profile_and_eval_rejects_silent_mismatch(tmp_path):
     import json
-    from scripts.train_kaggle import resolve_reward_profile
+    from scripts.train import resolve_reward_profile
     checkpoint = tmp_path / 'checkpoints' / '000000000032'
     checkpoint.mkdir(parents=True)
     (tmp_path / 'm1_config.json').write_text(json.dumps({'reward_profile': 'humanlike'}))

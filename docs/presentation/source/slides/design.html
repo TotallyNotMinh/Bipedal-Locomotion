@@ -1,0 +1,12 @@
+<section id="design">
+<p class="eyebrow">Step 2 · The experiment</p>
+<h2>Three models that differ only in their inputs</h2>
+<div class="row" style="flex:1;align-items:stretch;">
+<div class="card model m1 rise" style="--i:0"><p class="label">M1 · Baseline</p><h3>Current input</h3><p class="big" style="color:var(--dark);margin:16px 0;">106</p><p class="body">Inputs, exactly as the base policy.</p></div>
+<div class="card model m2 rise" style="--i:1"><p class="label">M2 · Capacity control</p><h3>+ random noise</h3><p class="big" style="color:var(--dark);margin:16px 0;">571</p><p class="body">465 extra inputs of fresh N(0, 1) noise: same network size as M3, no information.</p></div>
+<div class="card model m3 rise" style="--i:2"><p class="label">M3 · History</p><h3>+ 5-step history</h3><p class="big" style="color:var(--dark);margin:16px 0;">571</p><p class="body">The last 5 frames (0.1 s) of gyro, gravity, joint angles, velocities and actions.</p></div>
+</div>
+<p class="small" style="margin-top:32px;"><b>Fair start:</b> all three start from the same S3 checkpoint; the new inputs get zero weights, so at step 0 they act identically (checked before training).</p>
+<p class="pageno"></p>
+<aside>Here is the design. M1 is the baseline with its 106 inputs. M3 adds a 5-step history, 465 extra numbers. But a bigger input layer alone could change results, so M2 is a capacity control: the same 465 extra inputs, filled with random noise. If M3 beats M2, it is the information that helps, not the size. All three start from the same checkpoint with the new inputs set to zero weight, so they begin with identical behaviour. We verified that before training.</aside>
+</section>

@@ -63,7 +63,7 @@ def prepare_inits(run, a, state):
             if source == 'real':
                 cmd.append('--stats-from-source')
             subprocess.run(cmd, check=True, cwd=ROOT)
-            # Record the history so train_kaggle.py evaluates / warm-starts with matching inputs.
+            # Record the history so train.py evaluates / warm-starts with matching inputs.
             config = json.loads(base_config.read_text()) if base_config.is_file() else {}
             config.update(history=dict(steps=a.history_steps, source=source), reward_profile='periodic_v3',
                           expanded_from=str(base))
@@ -114,7 +114,7 @@ def train_job(run, a, state, job):
         if block_dir.exists():
             block_dir.rename(block_dir.with_name(block_dir.name + f'_failed_{int(time.time())}'))
         block_dir.mkdir(parents=True)
-        cmd = [PY, '-u', str(ROOT / 'scripts/train_kaggle.py'), '--require-gpu', '--v3-stage', str(a.stage),
+        cmd = [PY, '-u', str(ROOT / 'scripts/train.py'), '--require-gpu', '--v3-stage', str(a.stage),
                '--policy-hidden', '512', '256', '128', '--value-hidden', '512', '256', '128', '--privileged-critic',
                '--num-envs', str(a.num_envs), '--num-minibatches', str(a.num_minibatches), '--checkpoints', '10',
                # Same seed per (seed, block) for every model: the models differ only in their inputs.
@@ -155,12 +155,40 @@ def evaluate_job(run, a, state, job):
     return True
 
 
+def intermediate_evals(run, a, state, job):
+    """--eval-blocks: evaluate the checkpoints of earlier blocks too (results_by_block)."""
+    info = state['jobs'][job]
+    if job == 'base':
+        return True
+    by_block = info.setdefault('results_by_block', {})
+    for block in a.eval_blocks:
+        if block >= info['blocks']:
+            continue  # the final block is the main evaluation
+        ckpt = latest_checkpoint(run / job / f'block{block:02d}' / 'train')
+        eval_dir = run / job / f'eval_block{block:02d}'
+        eval_dir.mkdir(parents=True, exist_ok=True)
+        results = by_block.setdefault(str(block), {})
+        for scenario in a.scenarios:
+            if stopped(run):
+                return False
+            if scenario in results:
+                continue
+            cases = [c for c in STUDY_CASES if not a.cases or c[0] in a.cases]
+            log(run, f'{job}: evaluating block {block} checkpoint, {scenario}')
+            results[scenario] = evaluate(run, eval_dir, Path(ckpt), a.stage, cases,
+                                         extra_args=('--eval-scenario', scenario), prefix=f'{scenario}__',
+                                         skip_done=True)
+            save_state(run, state)
+    return True
+
+
 def write_summary(run, a, state):
     summary = dict(models={m: MODELS[m] for m in a.models}, history_steps=a.history_steps,
                    base_checkpoint=str(a.base_checkpoint.resolve()), stage=str(a.stage), blocks=a.blocks,
                    block_steps=a.block_steps, scenarios=list(a.scenarios),
                    jobs={job: dict(model=i['model'], seed=i['seed'], blocks=i['blocks'], checkpoint=i['checkpoint'],
-                                   results=i.get('results', {}))
+                                   results=i.get('results', {}),
+                                   results_by_block=i.get('results_by_block', {}))
                          for job, i in state['jobs'].items()})
     (run / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
     log(run, f'Wrote {run / "summary.json"}')
@@ -176,6 +204,8 @@ def main():
     p.add_argument('--seeds', type=int, default=3)
     p.add_argument('--history-steps', type=int, default=5)
     p.add_argument('--blocks', type=int, default=2, help='Fine-tuning blocks per job')
+    p.add_argument('--eval-blocks', type=int, nargs='*', default=[],
+                   help='Also evaluate the checkpoints after these blocks (e.g. 2 4), for a training-length curve')
     p.add_argument('--block-steps', type=int, default=49_152_000)
     p.add_argument('--num-envs', type=int, default=8192)
     p.add_argument('--num-minibatches', type=int, default=32)
@@ -225,7 +255,10 @@ def main():
         info = state['jobs'][job]
         if job != 'base' and not train_job(run, a, state, job):
             return 1
-        if not info.get('evaluated') and not evaluate_job(run, a, state, job):
+        missing = [s for s in a.scenarios if s not in info.get('results', {})]
+        if (not info.get('evaluated') or missing) and not evaluate_job(run, a, state, job):
+            return 1
+        if not intermediate_evals(run, a, state, job):
             return 1
         write_summary(run, a, state)
     log(run, 'Temporal study DONE.')

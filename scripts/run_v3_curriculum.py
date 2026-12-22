@@ -89,13 +89,13 @@ def latest_checkpoint(train_dir):
 
 
 def evaluate(run, block_dir, checkpoint, stage_file, cases, extra_args=(), prefix='eval_', skip_done=False):
-    """Gate evaluation of ``cases``; ``extra_args`` go to train_kaggle.py (e.g. --eval-scenario).
+    """Gate evaluation of ``cases``; ``extra_args`` go to train.py (e.g. --eval-scenario).
 
     With ``skip_done`` a case whose tracking.json already exists is read, not re-run."""
     results = {}
     for name, vx, vy, yaw, mode in cases:
         out = block_dir / f'{prefix}{name}'
-        cmd = [PY, '-u', str(ROOT / 'scripts/train_kaggle.py'), '--eval-only', '--require-gpu',
+        cmd = [PY, '-u', str(ROOT / 'scripts/train.py'), '--eval-only', '--require-gpu',
                '--restore', str(checkpoint), '--v3-stage', str(stage_file),
                '--eval-command', str(vx), str(vy), str(yaw), '--output-dir', str(out), *extra_args]
         if mode:
@@ -159,7 +159,7 @@ def train_block(run, a, state, stage, stage_file):
         # A crashed block: keep it for inspection, retry in a fresh directory.
         block_dir.rename(block_dir.with_name(block_dir.name + f'_failed_{int(time.time())}'))
     block_dir.mkdir()
-    cmd = [PY, '-u', str(ROOT / 'scripts/train_kaggle.py'), '--require-gpu',
+    cmd = [PY, '-u', str(ROOT / 'scripts/train.py'), '--require-gpu',
            '--v3-stage', str(stage_file), '--policy-hidden', '512', '256', '128',
            '--value-hidden', '512', '256', '128', '--privileged-critic',
            '--num-envs', str(a.num_envs), '--num-minibatches', str(a.num_minibatches),
@@ -197,7 +197,7 @@ def main():
                    help='Halt once this stage passes (e.g. S3: base checkpoint for the temporal study)')
     p.add_argument('--stage-file', action='append', default=[], metavar='STAGE=PATH',
                    help='Train and evaluate STAGE with this config instead of configs/stages/periodic_v3_STAGE.json '
-                        '(e.g. S3=configs/stages/periodic_v3_S3_style.json); repeatable')
+                        '(e.g. S3=configs/stages/periodic_v3_T_robust.json); repeatable')
     p.add_argument('--min-blocks', type=int, default=1,
                    help='A stage cannot pass before this many blocks (style fine-tunes that already pass the gates)')
     a = p.parse_args()

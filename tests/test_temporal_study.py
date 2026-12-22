@@ -135,7 +135,7 @@ def test_default_env_is_unchanged():
 
 
 def test_trainer_history_resolution():
-    from scripts.train_kaggle import resolve_history
+    from scripts.train import resolve_history
     rec = {'history': {'steps': 5, 'source': 'noise'}}
     assert resolve_history(None, None, rec, eval_only=True) == dict(steps=5, source='noise')
     assert resolve_history(None, None, {}, eval_only=False) == dict(steps=0, source='real')
@@ -147,7 +147,7 @@ def test_trainer_history_resolution():
 def _save_tiny_checkpoint(path, hidden=(8,)):
     from brax.training.acme import running_statistics, specs
     from brax.training.agents.ppo import checkpoint as ppo_checkpoint
-    from scripts.train_kaggle import m1_network_factory, network_spec
+    from scripts.train import m1_network_factory, network_spec
     spec = network_spec(hidden, hidden, PRIVILEGED)
     sizes = {'state': (STATE_DIM,), PRIVILEGED: (PRIVILEGED_DIM,)}
     factory = m1_network_factory(spec)
@@ -175,7 +175,7 @@ def test_expand_checkpoint_keeps_outputs_and_sets_stats(tmp_path, copy_stats):
     norm1, pol1, val1 = ppo_checkpoint.load(dst)
     n = K * FRAME_DIM
     cfg = json.loads((dst / 'ppo_network_config.json').read_text())
-    from scripts.train_kaggle import checkpoint_obs_dims
+    from scripts.train import checkpoint_obs_dims
     assert checkpoint_obs_dims(dst) == {'state': STATE_DIM + n, PRIVILEGED: PRIVILEGED_DIM + n}
     new = slice(STATE_DIM, STATE_DIM + n)
     for key in ('state', PRIVILEGED):

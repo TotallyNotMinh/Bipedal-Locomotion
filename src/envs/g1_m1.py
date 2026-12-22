@@ -164,7 +164,14 @@ class TimeoutAutoReset(wrapper.Wrapper):
 
         def reset_finished(s):
             keys = jax.vmap(jax.random.split)(s.info['reset_key'])
-            fresh = self.env.reset(keys[:, 0])
+            # Terrain curriculum (src.envs.g1_v3): the env picks the next level from the
+            # finished episode; EpisodeWrapper's step counter is restarted here.
+            curriculum = getattr(self.env, 'curriculum_reset', None)
+            if curriculum is not None:
+                fresh = jax.vmap(curriculum)(keys[:, 0], s)
+                fresh.info['steps'] = jnp.zeros_like(s.info['steps'])
+            else:
+                fresh = self.env.reset(keys[:, 0])
 
             def select(new, old):
                 mask = done.reshape((done.shape[0],) + (1,) * (old.ndim - 1))

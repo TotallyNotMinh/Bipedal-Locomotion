@@ -1,0 +1,567 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+\graphicspath{{figures/}}
+\setlist{itemsep=2pt,topsep=4pt}
+\captionsetup{font=small,labelfont=bf}
+\newcommand{\pct}{\,\%}
+\newcommand{\pmsd}[2]{#1\,$\pm$\,#2}
+
+% ------------------------------------------------------------------
+% TODO before submitting: fill in the course, the group and the instructor.
+% ------------------------------------------------------------------
+\newcommand{\coursename}{[Course name and code]}
+\newcommand{\groupmembers}{[Member 1 (student ID) \and Member 2 (student ID) \and Member 3 (student ID)]}
+\newcommand{\instructor}{[Instructor]}
+
+\title{\textbf{Does a Short Memory Help a Humanoid Walk?}\\[4pt]
+\large A Controlled Study of Observation History for Robust Bipedal Locomotion\\
+on the Unitree G1 in Simulation}
+\author{\groupmembers\\[6pt]
+\small \coursename\ \textperiodcentered\ Instructor: \instructor}
+\date{January 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A legged robot cannot observe the friction of the floor or an external push; it can only feel
+their effects over time. A common hypothesis is therefore that giving the policy a short history
+of its own observations lets it infer such hidden changes and react sooner. We test this
+hypothesis on a simulated Unitree G1 humanoid (29 actuated joints) trained with proximal policy
+optimisation in MuJoCo~MJX. We first train a base policy with a gated three-stage curriculum
+(stand and walk, omnidirectional walking, running with a flight phase). We then fine-tune three
+models from the same checkpoint under random friction and pushes: M1 with the original
+106-dimensional input, M3 with an additional five-step (0.1\,s) observation history, and M2, a
+capacity control with the same number of extra inputs filled with random noise. A zero-weight
+initialisation makes all three models identical at the start of fine-tuning. Over five seeds per
+model and four evaluation scenarios, robust fine-tuning itself has a large effect (for example,
+survival when walking at 1\,m/s on an unseen slippery floor rises from 61\pct{} to 98\pct{}), but
+the history gives no measurable gain: every M3--M1 difference is within the seed-to-seed spread,
+and paired 95\pct{} confidence intervals include zero. The noise control is slightly worse than
+both, showing that extra inputs are not free. We discuss why stacked history may not help in this
+setting and which experiments would test it further.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Deep reinforcement learning (RL) in massively parallel simulation has become a standard way to
+obtain locomotion controllers for legged robots~\cite{rudin2022minutes,zakka2025playground}.
+A policy trained this way maps the robot's on-board signals (joint angles and velocities, body
+orientation, angular velocity) to joint targets. Several properties of the world that strongly
+affect walking are \emph{not} part of this input: the friction between feet and floor, the mass
+of a payload, or an external push. The policy only sees their consequences, such as a foot that
+slides or a body that tilts faster than expected.
+
+Two families of methods address this. \emph{Domain randomisation} trains one policy over a wide
+range of hidden parameters, so that it learns a strategy that works for all of
+them~\cite{tobin2017domain,peng2018sim2real}. \emph{Adaptive} methods give the policy a memory of
+recent observations, from which it can infer the hidden parameters online; examples include
+history encoders~\cite{lee2020challenging,kumar2021rma} and recurrent or transformer
+policies~\cite{radosavovic2024humanoid}. The simplest form of memory is to append the last
+$K$ observations to the input (frame stacking~\cite{mnih2015dqn}).
+
+This project asks whether that simplest form helps a humanoid:
+
+\begin{quote}
+\textbf{Research question.} Does a short observation history make a humanoid walking policy more
+robust to dynamics it cannot observe, namely a change of floor friction and a sideways push?
+\end{quote}
+
+\noindent\textbf{Hypothesis H1.} A policy with a five-step history (M3) survives more often and
+recovers faster than the same policy without history (M1) under unobserved friction changes and
+pushes.
+
+Testing H1 fairly is less simple than comparing two trained policies. A model with history also
+has a larger first layer, so any gain could come from extra capacity rather than from information.
+Results can also differ strongly between random seeds. Our design therefore includes
+(i)~a capacity control (M2) whose extra inputs are pure noise, (ii)~an identical starting point
+for all models, and (iii)~five seeds per model.
+
+\paragraph{Contributions.}
+\begin{itemize}
+  \item A gait-clock reward and a gated curriculum that train a single policy for the G1 to stand,
+        walk in all directions, turn and run at 2\,m/s with a real flight phase
+        (\cref{sec:base}).
+  \item A controlled M1/M2/M3 experiment with a zero-weight fair start, a capacity control,
+        five seeds and four evaluation scenarios, one of them with a friction value never seen in
+        training (\cref{sec:study}).
+  \item The finding that robust fine-tuning is the dominant effect while a five-step history adds
+        no measurable robustness, together with a discussion of why (\cref{sec:results,sec:discussion}).
+\end{itemize}
+
+\section{Background and related work}
+\label{sec:related}
+
+\paragraph{RL for legged locomotion.}
+Policies are usually trained with proximal policy optimisation (PPO)~\cite{schulman2017ppo} and
+generalised advantage estimation~\cite{schulman2016gae}, using thousands of simulated robots in
+parallel on one GPU~\cite{rudin2022minutes}. We use MuJoCo~\cite{todorov2012mujoco} through its
+JAX implementation MJX, the G1 environment of MuJoCo Playground~\cite{zakka2025playground}, and
+the PPO implementation of Brax~\cite{freeman2021brax}. The critic may receive privileged
+simulator state that the actor does not see (asymmetric actor--critic~\cite{pinto2018asymmetric}).
+
+\paragraph{Periodic gait rewards.}
+Rewarding a gait directly is hard; Siekmann et al.~\cite{siekmann2021periodic} showed that a
+\emph{periodic reward composition} -- a clock that says, for each foot, when it should be loaded
+and when it should swing -- yields walking, running, hopping and other bipedal gaits from one
+reward structure. Our reward follows this idea.
+
+\paragraph{Robustness to hidden dynamics.}
+Domain randomisation~\cite{tobin2017domain,peng2018sim2real} varies physical parameters during
+training. Adaptive approaches go further: Lee et al.~\cite{lee2020challenging} train a teacher
+with privileged terrain information and distil it into a student that uses a history of
+proprioception; RMA~\cite{kumar2021rma} learns an adaptation module that estimates an
+environment embedding from recent states and actions; Radosavovic et
+al.~\cite{radosavovic2024humanoid} use a causal transformer over the observation history for a
+real humanoid. Our study isolates the most basic ingredient these methods share -- access to the
+recent past -- without an encoder or recurrence.
+
+\paragraph{Curriculum learning.}
+Training on tasks of increasing difficulty~\cite{bengio2009curriculum} is common in locomotion.
+We use a curriculum whose stages advance only when explicit test ``gates'' are passed
+(\cref{sec:curriculum}).
+
+\section{Base policy: platform, reward and curriculum}
+\label{sec:base}
+
+\subsection{Robot, observations and actions}
+The robot is the Unitree G1 humanoid with 29 actuated joints, simulated in MuJoCo~MJX on flat
+ground. The policy acts every 0.02\,s; an episode lasts at most 1000 steps (20\,s) and ends early
+if the pelvis drops below 0.40\,m or the torso tilts by more than 60\textdegree. The action is a
+vector of 29 joint position targets.
+
+The actor observation has 106 entries: local linear velocity, gyroscope and gravity direction in
+the body frame (9), the velocity command $(v_x, v_y, \omega_z)$ (3), joint positions relative to
+the default pose, joint velocities and the previous action ($3 \times 29 = 87$), the gait-clock
+phase of each foot as $\cos$ and $\sin$ (4), and three mode flags used by later single-leg skills
+(3). The critic additionally receives privileged state: true body velocities, actuator forces,
+foot contacts and contact forces, foot velocities, pelvis height and the gait-clock schedule.
+Neither actor nor critic receives the friction coefficient.
+
+\subsection{Reward}
+At each step the reward is a weighted sum of about 35 terms
+(\cref{tab:reward}). A per-foot \emph{gait clock} defines, for the commanded mode (stand, walk or
+run), when each foot should be in stance and how high it should be in swing. In walking the feet
+are half a cycle apart and each is on the ground for 62--55\pct{} of a cycle at
+$1.0 + 0.3\,v$\,Hz. In running each foot is down for only 40--33\pct{}, which leaves a phase with
+both feet in the air.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Main groups of reward terms. Style and smoothness terms are scaled by stage-dependent
+weights $\lambda_\text{style}$ and $\lambda_\text{reg}$ (\cref{tab:stages}).}
+\label{tab:reward}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Group & Terms (sign) \\
+\midrule
+Task & velocity tracking ($+1.5$), yaw-rate tracking ($+0.8$), alive ($+0.5$), fall ($-100$),
+vertical bounce, roll/pitch rate and torso tilt ($-$) \\
+Gait & foot loaded in stance and unloaded in swing ($+1.0$), swing-foot height ($+0.5$),
+flight bonus with penalties for double support while running ($+$) \\
+Style ($\times\lambda_\text{style}$) & upright torso, pelvis height, arm swing opposite to the
+legs ($+$); awkward hip, knee, waist, arm and foot poses, hard landings ($-$) \\
+Smoothness ($\times\lambda_\text{reg}$) & action rate and smoothness, joint acceleration, torque,
+energy ($-$) \\
+Safety & joint limits, self-collision ($-$) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Three rules make the reward hard to exploit. First, speed is judged on a 0.5\,s average of the
+pelvis velocity, so the robot cannot fake forward speed by rocking. Second, gait and style
+bonuses shrink to 50\pct{} when the command is not tracked, so a frozen pose cannot collect
+posture reward. Third, the flight bonus is paid only while the commanded speed is tracked, which
+prevents jumping in place. Each rule was added after we observed the corresponding exploit in
+training.
+
+\subsection{Gated curriculum}
+\label{sec:curriculum}
+Training proceeds in \emph{blocks} of 49.15\,M environment steps. After each block the policy is
+evaluated on fixed \emph{gate tests}: 100 episodes of 20\,s per command. A test passes when
+survival is at least 90\pct{} and the error of the 1\,s-averaged velocity is at most
+$\max(0.08,\,0.2\,\lVert v_\text{cmd}\rVert)$\,m/s; the running test additionally requires at
+least 10\pct{} flight time and at most 5\pct{} double support. A stage is passed only when its own
+tests \emph{and all tests of earlier stages} pass, so forgetting an old skill blocks progress.
+\Cref{tab:stages} lists the stages.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Curriculum stages. Style and smoothness weights increase stage by stage: a policy
+learning from scratch with heavy style penalties tends to learn to stand still.}
+\label{tab:stages}
+\begin{tabular}{@{}lllcc@{}}
+\toprule
+Stage & Skill & Stand / walk / run & $\lambda_\text{style}$ / $\lambda_\text{reg}$ & Passed at block \\
+\midrule
+S1 & stand, walk forward & 40 / 60 / 0\pct{} & 0.3 / 0.2 & 3 \\
+S2 & walk in all directions, turn & 20 / 80 / 0\pct{} & 0.6 / 0.5 & 7 \\
+S3 & run 1.4--2.5\,m/s & 15 / 50 / 35\pct{} & 0.8 / 0.7 & 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{The temporal-context study}
+\label{sec:study}
+
+\subsection{Models}
+All three models use the same actor and critic architecture, an MLP with hidden layers
+512--256--128, and differ only in the actor input (\cref{tab:models}).
+
+\begin{table}[h]
+\centering
+\small
+\caption{The three models. A history frame (93 values) contains gyroscope and gravity direction,
+joint positions, joint velocities and the previous action.}
+\label{tab:models}
+\begin{tabularx}{\linewidth}{@{}lcX@{}}
+\toprule
+Model & Actor input & Purpose \\
+\midrule
+M1 & 106 & baseline: the current input only \\
+M2 & $106 + 465$ & \textbf{capacity control}: 465 extra inputs of fresh $\mathcal{N}(0,1)$ noise at every
+step; same network size as M3, no information \\
+M3 & $106 + 5 \times 93 = 571$ & frames $t-1,\dots,t-5$ (0.1\,s of history); at reset the history
+is filled with copies of the current frame \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Comparing M3 with M2, and not only with M1, separates ``the history helps'' from ``a larger first
+layer helps''.
+
+\paragraph{Fair start.}
+All models are fine-tuned from the same S3 checkpoint. M2 and M3 are created from it by inserting
+465 new input columns with \emph{zero weights} into the first layer of the actor. At the start of
+fine-tuning all three models therefore produce the same actions on the same observations. For
+M3 the observation normaliser of each new entry is initialised with the statistics of the entry it
+copies; for M2 it is initialised to mean 0 and standard deviation 1, matching the noise. As a check
+before training, we evaluated the three initial models on walking at 0.5\,m/s: survival was
+identical (0.90 for all three) and the velocity error was 0.139, 0.134 and 0.135\,m/s.\footnote{This
+check ran before the evaluation bug described in \cref{sec:validity} was fixed, so it included random
+pushes, which explains the survival below 1.0. We did not trace the source of the small differences in error.}
+
+\paragraph{Fine-tuning.}
+Each model is fine-tuned for two blocks (98.3\,M steps) in a stage called \emph{T\_robust}. It keeps
+the S3 command mix and reward and adds two perturbations the actor cannot observe:
+\begin{itemize}
+  \item foot friction drawn from $\mathcal{U}(0.3, 1.2)$ per episode; in half of the episodes it
+        switches once, to a new value, at a random time;
+  \item random pushes of 0.1--1.0\,m/s every 5--10\,s.
+\end{itemize}
+For each seed index the same PPO seed is used for all three models, so runs are paired by seed.
+We trained five seeds per model, 15 runs in total.
+
+\subsection{Evaluation}
+Each fine-tuned model is evaluated on a grid of four scenarios (\cref{tab:scenarios}) and three
+commands (walk 0.5\,m/s, walk 1.0\,m/s, run 2.0\,m/s), with 100 episodes of 20\,s per cell. The
+base S3 policy, before fine-tuning, is evaluated in the same way as a reference.
+
+\begin{table}[h]
+\centering
+\small
+\caption{Evaluation scenarios. The training stage's random pushes are switched off during
+evaluation, so every scenario contains exactly the perturbation listed.}
+\label{tab:scenarios}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Scenario & What happens \\
+\midrule
+Nominal & friction 1.0; also all S1--S3 gate tests (retention of old skills) \\
+Low friction & friction 0.25 for the whole episode, \textbf{lower than any value seen in training} \\
+Friction switch & friction changes from 1.0 to 0.3 at $t = 5$\,s \\
+Push & a 1\,m/s sideways velocity kick at $t = 5$\,s \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Metrics.}
+\emph{Survival}: share of episodes that do not fall. \emph{Velocity error}: error of the
+1\,s-averaged velocity against the command. \emph{Recovery time} (friction switch and push): time
+after the perturbation until the 1\,s-averaged velocity error is back under the gate limit and
+stays there; \emph{recovered fraction}: share of episodes that recover. \emph{Retention}: number of
+the ten S1--S3 gate tests still passed at nominal friction. We report mean $\pm$ standard
+deviation over the five seeds and, for the key comparisons, the paired difference to M1 with a
+95\pct{} $t$-interval (4 degrees of freedom).
+
+\subsection{Training setup}
+\Cref{tab:ppo} lists the PPO settings, identical for the curriculum and the study. Training ran
+on one NVIDIA A10G GPU (AWS g5.2xlarge) at about 23\,000 environment steps per second; one block
+takes about 45 minutes. The curriculum (15 blocks, 737\,M steps) and the study (15 runs of 98\,M steps
+plus evaluation) took about 70 GPU-hours in total.
+
+\begin{table}[h]
+\centering
+\small
+\caption{PPO hyperparameters (Brax implementation).}
+\label{tab:ppo}
+\begin{tabular}{@{}ll@{\qquad}ll@{}}
+\toprule
+Parallel environments & 8192 & Discount $\gamma$ & 0.97 \\
+Unroll length & 20 & GAE $\lambda$ & 0.95 \\
+Minibatches / epochs & 32 / 4 & Clipping $\epsilon$ & 0.2 \\
+Learning rate & $3\times10^{-4}$ (adaptive) & Entropy cost & 0.005 \\
+KL target & 0.01 & Batch size & 256 \\
+Max.\ gradient norm & 1.0 & Obs.\ normalisation & yes \\
+Actor / critic MLP & 512--256--128 & Critic input & privileged state \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Base policy}
+\Cref{fig:gates} shows the number of gate tests passed after each block. S1 passed after 3
+blocks and S2 after 7; in S2, backward walking at 0.4\,m/s and sideways walking at 0.3\,m/s were
+the last tests to pass. S3 passed after 5 blocks. Running emerged gradually: in the 2\,m/s test,
+the share of time with both feet in the air rose from 0.4\pct{} (block~1) to 6.8\pct{} (block~4) and
+14.1\pct{} (block~5), with 0.8\pct{} double support. The final S3 checkpoint passes all eight S1--S3
+tests and is the base of the study (\cref{fig:run}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{gates_per_block.png}
+\caption{Gate tests passed after each 49\,M-step training block. The dashed line is the number of
+tests in the current gate (the stage's own tests plus all earlier ones).}
+\label{fig:gates}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.5\linewidth]{run.jpg}
+\caption{The base policy running at 2.0\,m/s (frame from a simulation video).}
+\label{fig:run}
+\end{figure}
+
+\subsection{Finding 1: robust fine-tuning is the dominant effect}
+\Cref{fig:survival} and \cref{tab:main} compare the base policy with the fine-tuned models. All
+three fine-tuned models improve strongly over the base, and by similar amounts. On the unseen
+slippery floor ($\mu = 0.25$), survival when walking at 1\,m/s rises from 61\pct{} to about
+98\pct{}, and when running at 2\,m/s from 7\pct{} to about 40\pct{}. Under a 1\,m/s sideways push at
+walk 0.5\,m/s, survival rises from 54\pct{} to 77\pct{}. Velocity errors fall accordingly
+(walk 1.0 on low friction: 0.61\,m/s for the base, 0.13--0.15\,m/s after fine-tuning). Nominal
+performance is unchanged (100\pct{} survival for all models). \Cref{fig:frames}a shows the
+difference on the slippery floor.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{survival.png}
+\caption{Survival rate per scenario and command. Bars: mean over five seeds; error bars: standard
+deviation; dots: individual seeds; dashed lines: base policy before fine-tuning.}
+\label{fig:survival}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Survival (mean $\pm$ s.d.\ over 5 seeds) in the scenarios where the models differ from
+the base, recovery time after the friction switch, and retention of old skills. Nominal survival
+is 100\pct{} for every fine-tuned model; friction-switch survival is 99--100\pct{}.}
+\label{tab:main}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Scenario & Command & Base & M1 & M2 (noise) & M3 (history) \\
+\midrule
+Low friction ($\mu$ 0.25) & walk 0.5 & 97\pct & \pmsd{99}{2}\pct & \pmsd{98}{2}\pct & \pmsd{100}{0}\pct \\
+                          & walk 1.0 & 61\pct & \pmsd{98}{2}\pct & \pmsd{96}{2}\pct & \pmsd{98}{1}\pct \\
+                          & run 2.0  & 7\pct  & \pmsd{41}{12}\pct & \pmsd{32}{6}\pct & \pmsd{38}{4}\pct \\
+\midrule
+Push (1\,m/s sideways)    & walk 0.5 & 54\pct & \pmsd{77}{3}\pct & \pmsd{70}{5}\pct & \pmsd{77}{9}\pct \\
+                          & walk 1.0 & 67\pct & \pmsd{81}{2}\pct & \pmsd{80}{3}\pct & \pmsd{78}{5}\pct \\
+                          & run 2.0  & 79\pct & \pmsd{93}{2}\pct & \pmsd{90}{3}\pct & \pmsd{93}{3}\pct \\
+\midrule
+Friction switch: recovery time & walk 0.5 & 10.1\,s & \pmsd{2.1}{1.4}\,s & \pmsd{5.0}{1.9}\,s & \pmsd{2.0}{2.0}\,s \\
+\midrule
+Retention (gate tests passed) & -- & 10/10 & 50/50 & 48/50 & 50/50 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{0.49\linewidth}
+  \includegraphics[width=\linewidth]{slippery.jpg}
+  \caption{Friction 0.25, walk 1.0\,m/s. Left: base; right: M1 after fine-tuning.}
+\end{subfigure}\hfill
+\begin{subfigure}{0.49\linewidth}
+  \includegraphics[width=\linewidth]{push.jpg}
+  \caption{Same push at walk 0.5\,m/s. Left: M1; right: M3.}
+\end{subfigure}
+\caption{Frames from side-by-side evaluation videos.}
+\label{fig:frames}
+\end{figure}
+
+\subsection{Finding 2: the five-step history gives no measurable gain}
+M3 and M1 are statistically indistinguishable in every cell (\cref{tab:main,fig:survival}). The
+largest mean differences are 3 percentage points (run on low friction: 41 vs.\ 38\pct{}; push at
+walk 1.0: 81 vs.\ 78\pct{}), both \emph{in favour of M1} and both smaller than one standard
+deviation. The same holds for velocity error (\cref{fig:error}) and recovery time
+(\cref{fig:recovery}). Retention is complete for both. \Cref{tab:paired} gives paired differences:
+every M3--M1 interval contains zero. H1 is therefore \textbf{not supported}.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Paired difference to M1 (same seed index), mean and 95\pct{} confidence interval over 5
+seeds. Survival in percentage points, recovery in seconds. No correction for multiple comparisons.}
+\label{tab:paired}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Scenario & Metric & M3 $-$ M1 & M2 $-$ M1 \\
+\midrule
+Low friction, walk 1.0 & survival & $+0.0$ [$-2.3$, $+2.3$] & $-1.6$ [$-3.0$, $-0.2$] \\
+Low friction, run 2.0  & survival & $-3.0$ [$-19.6$, $+13.6$] & $-9.0$ [$-24.8$, $+6.8$] \\
+Push, walk 0.5         & survival & $+0.0$ [$-11.5$, $+11.5$] & $-6.6$ [$-14.8$, $+1.6$] \\
+Push, walk 1.0         & survival & $-2.4$ [$-6.6$, $+1.8$] & $-1.2$ [$-6.0$, $+3.6$] \\
+Push, run 2.0          & survival & $+0.6$ [$-2.9$, $+4.1$] & $-2.8$ [$-7.2$, $+1.6$] \\
+Friction switch, walk 0.5 & recovery & $-0.15$ [$-3.25$, $+2.94$] & $+2.87$ [$+0.63$, $+5.10$] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+``No measurable gain'' has to be read together with the width of these intervals. For walking on
+low friction and for pushes while walking at 1.0\,m/s or running, the intervals exclude gains of
+more than about 2--4 percentage points. For running on low friction and for the push at
+0.5\,m/s, the seed-to-seed spread is large (up to $\pm$12 points), and an effect of around 10
+points could not be detected with five seeds.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{error.png}
+\caption{Error of the 1\,s-averaged velocity (lower is better), same layout as \cref{fig:survival}.}
+\label{fig:error}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{mean_recovery_s.png}
+\caption{Mean recovery time after the friction switch and the push (lower is better).}
+\label{fig:recovery}
+\end{figure}
+
+\subsection{Finding 3: uninformative inputs have a cost}
+The capacity control M2 is the weakest model in most cells, although usually by less than the
+seed spread. Two differences have paired intervals that exclude zero: survival when walking at
+1.0\,m/s on low friction ($-1.6$ points) and recovery after the friction switch at 0.5\,m/s
+($+2.9$\,s, i.e.\ 5.0\,s against 2.1\,s for M1). M2 is also the only model that lost an old skill:
+two of its five seeds fail the sideways-walking test (0.3\,m/s) at nominal friction. Given the
+number of comparisons and the small sample, we treat this as consistent but weak evidence that
+465 noise inputs hurt. It does mean that M3 matching M1 is not entirely uninformative: the real
+history carries enough signal to cancel the cost of the larger input, but not enough to beat the
+baseline.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{Why might the history not help?}
+Our experiment does not identify the cause, but four explanations are consistent with the data:
+\begin{enumerate}
+  \item \textbf{Robust beats adaptive here.} Domain randomisation lets the policy learn one cautious
+        strategy that works on every floor in the training range, so it rarely needs to know the
+        friction. The large gain of all three models over the base supports this.
+  \item \textbf{0.1\,s is short.} A slip or a push unfolds over several steps (about 0.5\,s or
+        more); five frames at 50\,Hz may not span the informative part of the response.
+  \item \textbf{The present already says a lot.} The current observation includes joint velocities,
+        angular velocity and the previous action, which already reveal much of what a push or a
+        slip changes.
+  \item \textbf{Raw stacking is hard to use.} 465 extra numbers and 98\,M steps of fine-tuning may
+        not be enough for the first layer to extract the relevant features; a learned encoder or
+        longer training may do better. The M2 result shows that extra inputs have a real cost
+        that the history first has to overcome.
+\end{enumerate}
+
+\paragraph{The friction-switch scenario was too easy.}
+The switch goes to $\mu = 0.3$, inside the training range, and all fine-tuned models survive it
+in 99--100\pct{} of episodes. This scenario cannot separate the models; a switch to a value
+outside the training range would have been a better test.
+
+\subsection{Threats to validity and how we addressed them}
+\label{sec:validity}
+\begin{itemize}
+  \item \textbf{Capacity confound.} Addressed by the noise control M2.
+  \item \textbf{Different starting points.} Addressed by the zero-weight expansion and the check
+        before training.
+  \item \textbf{Seed variance.} Five seeds per model, paired by seed. We increased the number of seeds
+        from three to five during the study because the first seeds showed no clear difference;
+        the analysis was the same for all five.
+  \item \textbf{An evaluation bug.} During the study we found that the training stage's random pushes
+        were also active during evaluation, so even the ``nominal'' scenario contained pushes (the
+        base policy's standing survival was 0.74 instead of 1.00). Only the base policy's
+        evaluation had run with the bug. We fixed it (all fine-tuned models were evaluated with the
+        fix) and repeated the base evaluation; all results in this report use the corrected evaluation.
+  \item \textbf{Simulation only.} All results are in simulation on flat ground; we did not test on
+        hardware.
+\end{itemize}
+
+\section{Limitations and future work}
+\label{sec:future}
+The study tests one history length ($K = 5$, 0.1\,s), one way of using it (raw stacking), one
+short fine-tuning budget (98\,M steps) and two kinds of hidden dynamics. Natural next steps are:
+\begin{itemize}
+  \item longer histories (0.5--1\,s), which the code already supports;
+  \item a learned history encoder or a recurrent policy, in the style of
+        RMA~\cite{kumar2021rma} or a teacher--student setup~\cite{lee2020challenging};
+  \item harder, held-out perturbations: mass changes, motor strength, actuation delay, and friction
+        switches outside the training range;
+  \item longer fine-tuning, to see whether the history becomes useful once the policy has had time
+        to learn features from it.
+\end{itemize}
+
+\section{Conclusion}
+\label{sec:conclusion}
+We trained a Unitree G1 humanoid in simulation to stand, walk in all directions and run with a
+flight phase, using a gait-clock reward and a gated curriculum. We then tested whether a
+five-step observation history makes the policy more robust to unobserved friction changes and
+pushes, using a zero-weight fair start, a noise capacity control and five seeds per model.
+Training under randomised friction and pushes improved robustness strongly; adding the history
+did not improve it measurably, and adding uninformative inputs slightly hurt. For this setting,
+the lesson is: train for the unexpected first, because a short memory alone did not make the robot
+more robust.
+
+% Optional: many courses ask for a statement of each member's contribution and of any tools used.
+% \section*{Contributions}
+% [Member 1: ... ; Member 2: ... ; Member 3: ...]
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\appendix
+\section{Reproducing the results}
+\label{app:repro}
+The code is in the project repository (branch \texttt{feature/temporal-study}). The main steps are:
+\begin{sloppypar}
+\begin{enumerate}
+  \item Base policy: \texttt{scripts/run\_v3\_curriculum.py --start-stage S1 --gamma 0.97 --seed 42 --stop-after S3}.
+  \item Study: \texttt{scripts/run\_temporal\_study.py --base-checkpoint <S3 checkpoint> --seeds 5}
+        (expands the checkpoint, checks the fair start, fine-tunes 3 models $\times$ 5 seeds and runs
+        the evaluation grid).
+  \item Analysis: \texttt{scripts/analyze\_temporal\_study.py} (tables and figures in this report).
+  \item Videos: \texttt{scripts/render\_compare\_video.py}.
+\end{enumerate}
+\end{sloppypar}
+\begin{sloppypar}\noindent Stage configurations are in \texttt{configs/stages/}; the fine-tuning stage is
+\texttt{periodic\_v3\_T\_robust.json}. Full per-seed results are in \texttt{docs/study\_results/results.csv}.\end{sloppypar}
+
+\end{document}

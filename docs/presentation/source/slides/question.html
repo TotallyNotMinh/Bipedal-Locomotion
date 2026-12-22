@@ -1,0 +1,11 @@
+<section id="question">
+<p class="eyebrow">The question</p>
+<h2>A robot cannot see friction or a push — it can only feel their effects</h2>
+<div class="row" style="flex:1;align-items:stretch;">
+<div class="card rise" style="--i:0"><p class="label">Today</p><h3>Reacts to one instant</h3><p class="body">The policy sees only the current joint angles, velocities and body orientation.</p></div>
+<div class="card rise" style="--i:1"><p class="label">Idea</p><h3>Add 0.1 s of memory</h3><p class="body">Recent frames could reveal a slipping foot or a sudden shove, so the robot adapts sooner.</p></div>
+<div class="card rise" style="--i:2;border-color:var(--accent);"><p class="label">Research question</p><h3>Does history make it more robust?</h3><p class="body">Measured against a fair baseline and a capacity control, over 5 seeds.</p></div>
+</div>
+<p class="pageno"></p>
+<aside>A policy only sees its sensors. Floor friction and external pushes are hidden. But their effects show up over time: a foot slides, the body tilts faster than expected. So the hypothesis is that stacking the last five observation frames, a tenth of a second, lets the network infer what changed and react sooner. The research question: does this history make the policy more robust, compared with a fair baseline and a capacity control?</aside>
+</section>

@@ -1,0 +1,19 @@
+<section id="nohistory">
+<p class="eyebrow">Finding 2 · The numbers</p>
+<h2>A 5-step history gives no measurable gain</h2>
+<table style="font-size:28px;color:var(--dark);width:100%;">
+<tr><th style="width:40%;">Test</th><th style="width:20%;">M1 baseline</th><th style="width:20%;">M2 noise</th><th style="width:20%;">M3 history</th></tr>
+<tr><td>Slippery, run 2.0 m/s (survival)</td><td>41 ± 12 %</td><td>32 ± 6 %</td><td>38 ± 4 %</td></tr>
+<tr><td>Side push, walk 0.5 m/s</td><td>77 ± 3 %</td><td>70 ± 5 %</td><td>77 ± 9 %</td></tr>
+<tr><td>Side push, walk 1.0 m/s</td><td>81 ± 2 %</td><td>80 ± 3 %</td><td>78 ± 5 %</td></tr>
+<tr><td>Side push, run 2.0 m/s</td><td>93 ± 2 %</td><td>90 ± 3 %</td><td>93 ± 3 %</td></tr>
+<tr><td>Recovery after friction switch, walk 0.5</td><td>2.1 ± 1.4 s</td><td>5.0 ± 1.9 s</td><td>2.0 ± 2.0 s</td></tr>
+<tr><td>Old skills kept (gate tests passed)</td><td>50 / 50</td><td>48 / 50</td><td>50 / 50</td></tr>
+</table>
+<div class="row" style="margin-top:40px;">
+<p class="body" style="flex:1;font-size:28px;"><b style="color:var(--dark);">M3 ≈ M1:</b> every gap is smaller than the spread between seeds.</p>
+<p class="body" style="flex:1;font-size:28px;"><b style="color:var(--dark);">M2 is worst:</b> useless inputs cost robustness, so a bigger network is not a free win.</p>
+</div>
+<p class="pageno"></p>
+<aside>The numbers confirm it. M3 and M1 are within one standard deviation everywhere: survival, recovery time, and retention of old skills. So our hypothesis is not supported. The control tells us something too: M2, with noise inputs, is consistently a bit worse, and it is the only model that lost an old skill. Extra inputs are not free. That means M3 matching M1 is not nothing: the history carries enough signal to cancel that cost, just not enough to beat the baseline.</aside>
+</section>

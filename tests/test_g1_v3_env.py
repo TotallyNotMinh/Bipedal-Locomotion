@@ -120,24 +120,10 @@ def test_step_keeps_structure_finite_rewards_and_resamples_with_ramp(env, reset,
             break
 
 
-@pytest.mark.parametrize('name', ['S1', 'S2', 'S3', 'S4', 'S3_style'])
+@pytest.mark.parametrize('name', ['S1', 'S2', 'S3', 'S4'])
 def test_stage_files_parse(name):
     stage = V3Stage.from_dict(json.loads((ROOT / f'configs/stages/periodic_v3_{name}.json').read_text()))
     assert stage.id == name
-
-
-def test_style_stage_raises_height_target_and_keeps_obs_layout(env):
-    s3 = V3Stage.from_dict(json.loads((ROOT / 'configs/stages/periodic_v3_S3.json').read_text()))
-    style = G1PeriodicV3(V3Stage.from_dict(
-        json.loads((ROOT / 'configs/stages/periodic_v3_S3_style.json').read_text())))
-    # Default: the target is the 'knees_bent' keyframe height (crouched, ~0.755 m).
-    assert env.nominal_height == env.keyframe_height and 0.74 < env.keyframe_height < 0.77
-    assert style.nominal_height == pytest.approx(0.78) and style.keyframe_height == env.keyframe_height
-    assert style.gait.knee_stance_max == 0.5 and style.gait.walk_freq_base == 0.85
-    assert style.gait.track_sigma_min == s3.gait_overrides['track_sigma_min']  # S3 overrides kept
-    # Same observation layout as S3, so an S3 checkpoint warm-starts.
-    assert (style.state_dim, style.privileged_dim) == (env.state_dim, env.privileged_dim)
-    assert style._v3_record()['nominal_height'] == pytest.approx(0.78)
 
 
 def test_stage_rejects_implausible_height_target():
@@ -154,7 +140,7 @@ def test_stage_rejects_bad_probabilities():
 
 
 def test_network_512_256_128_outputs_58_and_parameter_counts():
-    from scripts.train_kaggle import m1_network_factory, network_spec
+    from scripts.train import m1_network_factory, network_spec
     spec = network_spec((512, 256, 128), (512, 256, 128))
     from brax.training.acme import running_statistics, specs
     nets = m1_network_factory(spec)({'state': (103,)}, 29, preprocess_observations_fn=running_statistics.normalize)

@@ -17,10 +17,17 @@ the reference task, all recorded in the env config under ``periodic_v3``:
   capacity control), per-env foot friction with an optional mid-episode switch
   (``V3Stage.friction_range`` / ``friction_switch_prob``) and deterministic
   evaluation perturbations (``EvalPerturbation``: friction switch, push).
+* Terrain study (docs/PLAN.md, phase 4): ``V3Stage.terrain`` replaces the flat floor
+  by a heightfield of terrain tiles (src.envs.terrain_v3). The actor stays blind;
+  the critic gets a height scan around the pelvis at the end of the privileged
+  observation. ``HistoryConfig.scan`` also gives the actor that scan (oracle model),
+  appended after the history inputs.
 """
 
 from dataclasses import asdict, dataclass, field, replace
 import math
+from pathlib import Path
+import xml.etree.ElementTree as ET
 
 import jax
 from jax import numpy as jnp
@@ -33,6 +40,7 @@ from mujoco_playground._src import mjx_env
 
 from src.envs.g1_m1 import G1M1, STATE
 from src.envs import periodic_v3_reward as v3
+from src.envs import terrain_v3 as tv3
 
 
 RIGHT_HIP_ROLL_RANGE = (-2.9671, 0.5236)
@@ -44,6 +52,10 @@ HISTORY_SOURCE = tuple(range(3, 9)) + tuple(range(12, 99))
 FRAME_DIM = len(HISTORY_SOURCE)  # 93
 HISTORY_SOURCES = ('real', 'noise')
 MODE_NAMES = ('stand', 'walk', 'run', 'hop', 'stand1', 'hop1')
+# Height-scan points in the pelvis heading frame (m): 7 along x, 5 along y.
+SCAN_X = (-0.5, -0.25, 0., 0.25, 0.5, 0.75, 1.0)
+SCAN_Y = (-0.4, -0.2, 0., 0.2, 0.4)
+SCAN_DIM = len(SCAN_X) * len(SCAN_Y)  # 35
 # fixed_mode values for evaluation; single-leg names give the SUPPORT foot.
 FIXED_MODES = ('stand', 'walk', 'run', 'hop', 'stand_left', 'stand_right', 'hop_left', 'hop_right')
 
@@ -61,9 +73,12 @@ class HistoryConfig:
 
     ``source='noise'`` appends fresh N(0, 1) values of the same size instead: same
     network inputs and parameter count, no information (capacity control M2).
+    ``scan=True`` appends the terrain height scan (SCAN_DIM values) after the history:
+    the oracle model of the terrain study.
     """
     steps: int = 0
     source: str = 'real'
+    scan: bool = False
 
     def __post_init__(self):
         if int(self.steps) != self.steps or not 0 <= self.steps <= 64:
@@ -71,10 +86,11 @@ class HistoryConfig:
         if self.source not in HISTORY_SOURCES:
             raise ValueError(f'history source must be one of {HISTORY_SOURCES}')
         object.__setattr__(self, 'steps', int(self.steps))
+        object.__setattr__(self, 'scan', bool(self.scan))
 
     @property
     def dim(self):
-        return self.steps * FRAME_DIM
+        return self.steps * FRAME_DIM + (SCAN_DIM if self.scan else 0)
 
 
 @dataclass(frozen=True)
@@ -142,6 +158,8 @@ class V3Stage:
     # 'knees_bent' keyframe height (0.755 m, knees at 38 deg), which rewards a crouched gait;
     # 0.78 m corresponds to about 23 deg of knee flexion. Observations are unaffected.
     nominal_height: float | None = None
+    # Terrain study: TerrainSpec fields (src.envs.terrain_v3); None keeps the flat floor.
+    terrain: dict | None = None
 
     def __post_init__(self):
         # Stages written before v3.7 have no single-leg keys: default them to 0.
@@ -173,6 +191,8 @@ class V3Stage:
             raise ValueError('single_lift_left_prob must be in [0, 1]')
         if not 0 <= self.friction_switch_prob <= 1:
             raise ValueError('friction_switch_prob must be in [0, 1]')
+        if self.terrain is not None:
+            object.__setattr__(self, 'terrain', tv3.TerrainSpec.from_dict(self.terrain).to_dict())
         if self.nominal_height is not None:
             object.__setattr__(self, 'nominal_height', float(self.nominal_height))
             if not 0.5 <= self.nominal_height <= 0.85:
@@ -201,7 +221,7 @@ class V3Stage:
 
 class G1PeriodicV3(G1M1):
     def __init__(self, stage=V3Stage(), fixed_command=None, fixed_mode=None, gait=v3.DEFAULT_GAIT,
-                 history=HistoryConfig(), perturbation=None):
+                 history=HistoryConfig(), perturbation=None, terrain_eval=None):
         if not isinstance(stage, V3Stage):
             stage = V3Stage.from_dict(stage)
         if not isinstance(history, HistoryConfig):
@@ -211,8 +231,16 @@ class G1PeriodicV3(G1M1):
         self.stage = stage
         self.history = history
         self.perturbation = perturbation
+        # Terrain: the stage's arena, or for evaluation one large tile (type, difficulty).
+        self.terrain = None if stage.terrain is None else tv3.TerrainSpec.from_dict(stage.terrain)
+        if terrain_eval is not None:
+            kind, difficulty = terrain_eval
+            self.terrain = self.terrain or tv3.TerrainSpec(types={'flat': 1.})
+            self.terrain_eval = (str(kind), float(difficulty))
+        else:
+            self.terrain_eval = None
         self.state_dim = STATE_DIM + history.dim
-        self.privileged_dim = PRIVILEGED_DIM + history.dim
+        self.privileged_dim = PRIVILEGED_DIM + history.dim + (SCAN_DIM if self.terrain else 0)
         if stage.gait_overrides:
             gait = replace(gait, **{k: float(v) for k, v in stage.gait_overrides.items()})
         self.gait = gait
@@ -224,6 +252,10 @@ class G1PeriodicV3(G1M1):
                 raise ValueError('fixed_command must be three finite values')
         self.fixed_mode = fixed_mode
         super().__init__(fixed_command=fixed_command, reward_profile='reference')
+        if self.terrain is not None:
+            self.arena = (tv3.training_arena(self.terrain) if self.terrain_eval is None
+                          else tv3.eval_arena(self.terrain, *self.terrain_eval))
+            self._build_terrain_model(self.arena)
         self.reward_profile = v3.REWARD_VERSION
         cfg = self._config
         cfg.reward_config.scales = config_dict.ConfigDict(dict(v3.SCALES))
@@ -282,6 +314,7 @@ class G1PeriodicV3(G1M1):
         self._dir_logits = jnp.log(jnp.asarray([dirs['forward'], dirs['backward'], dirs['lateral']],
                                                jnp.float32) + 1e-12)
         self._walk_bins = jnp.asarray(stage.walk_speed_bins, jnp.float32)
+        self._scan_points = jnp.asarray([(x, y) for x in SCAN_X for y in SCAN_Y], jnp.float32)
         with cfg.unlocked():
             cfg.periodic_v3 = self._v3_record()
 
@@ -293,7 +326,111 @@ class G1PeriodicV3(G1M1):
                                nominal_torso_pitch=self.nominal_torso_pitch,
                                body_weight_newton=self._body_weight,
                                history=asdict(self.history),
-                               perturbation=None if self.perturbation is None else asdict(self.perturbation))
+                               perturbation=None if self.perturbation is None else asdict(self.perturbation),
+                               terrain=None if self.terrain is None else self.terrain.to_dict(),
+                               terrain_eval=self.terrain_eval)
+
+    # ------------------------------------------------------------------- terrain
+    def _build_terrain_model(self, arena):
+        """Replace the flat floor by the arena heightfield (same robot, sensors and pairs)."""
+        h = arena.heights
+        span_x, span_y = arena.span
+        low = float(h.min())
+        amplitude = max(float(h.max()) - low, 0.01)
+        scene = ET.fromstring(Path(self.xml_path).read_text())
+        ET.SubElement(scene.find('asset'), 'hfield', name='terrain', nrow=str(h.shape[0]), ncol=str(h.shape[1]),
+                      size=f'{span_x / 2} {span_y / 2} {amplitude} 1')
+        floor = scene.find(".//geom[@name='floor']")
+        floor.attrib.pop('size', None)
+        floor.attrib.update(type='hfield', hfield='terrain', pos=f'{span_x / 2} {span_y / 2} {low}')
+        flat = self._mj_model
+        model = mujoco.MjModel.from_xml_string(ET.tostring(scene, encoding='unicode'), assets=self._model_assets)
+        model.opt.timestep = self.sim_dt
+        model.jnt_range[:] = flat.jnt_range
+        model.actuator_ctrlrange[:] = flat.actuator_ctrlrange
+        model.vis.global_.offwidth, model.vis.global_.offheight = 3840, 2160
+        model.hfield_data[:] = ((h - low) / amplitude).ravel()
+        model.pair_friction[list(self.foot_pair_ids), :2] = 1.0
+        assert model.geom_type[model.geom('floor').id] == mujoco.mjtGeom.mjGEOM_HFIELD
+        self._mj_model = model
+        self._mjx_model = mjx.put_model(model, impl='jax')
+        self._post_init()
+        self._terrain_h = jnp.asarray(h)
+        self._tile_centers = jnp.asarray(arena.centers)
+        names = arena.type_names
+        probs = [self.terrain.types.get(n, 0.) for n in names] if self.terrain_eval is None else [1.]
+        self._tile_type_logits = jnp.log(jnp.asarray(probs, jnp.float32) + 1e-12)
+        top = len(arena.difficulties) - 1 if self.terrain.max_level is None or self.terrain_eval else \
+            self.terrain.max_level
+        self._tile_max_level = int(top)
+        curriculum = self.terrain.curriculum and self.terrain_eval is None
+        self._tile_init_level = min(self.terrain.init_max_level, top) if curriculum else top
+        if curriculum:
+            # Found by TimeoutAutoReset (src.envs.g1_m1) through the training wrappers.
+            self.curriculum_reset = self._curriculum_reset
+
+    def ground_height(self, x, y):
+        """Terrain height under (x, y), interpolated on the heightfield triangles like MuJoCo."""
+        if self.terrain is None:
+            return super().ground_height(x, y)
+        h = self._terrain_h
+        ny, nx = h.shape
+        cell = self.arena.cell
+        ax = jnp.clip(x / cell, 0., nx - 1.)
+        ay = jnp.clip(y / cell, 0., ny - 1.)
+        ix = jnp.minimum(ax.astype(jnp.int32), nx - 2)
+        iy = jnp.minimum(ay.astype(jnp.int32), ny - 2)
+        u, v = ax - ix, ay - iy
+        lo = h[iy, ix] + u * (h[iy, ix + 1] - h[iy, ix]) + v * (h[iy + 1, ix + 1] - h[iy, ix + 1])
+        hi = h[iy, ix] + v * (h[iy + 1, ix] - h[iy, ix]) + u * (h[iy + 1, ix + 1] - h[iy + 1, ix])
+        return jnp.where(u >= v, lo, hi)
+
+    def _sample_tile(self, rng, tile=None):
+        """(type index, level, spawn centre) of a new episode; flat env: zeros."""
+        if self.terrain is None:
+            return jnp.int32(0), jnp.int32(0), jnp.zeros(2)
+        if tile is None:
+            k1, k2 = jax.random.split(rng)
+            kind = jax.random.categorical(k1, self._tile_type_logits).astype(jnp.int32)
+            level = jax.random.randint(k2, (), 0, self._tile_init_level + 1).astype(jnp.int32)
+        else:
+            kind, level = (jnp.asarray(x, jnp.int32) for x in tile)
+        return kind, level, self._tile_centers[kind, level]
+
+    def _curriculum_reset(self, rng, state):
+        """Reset after an episode on the same terrain type, one level up or down (legged_gym).
+
+        Up: ended farther than half a tile from the tile centre. Down: covered less than half
+        of the commanded distance. Beyond the top level: a random level.
+        """
+        info = state.info
+        kind, level = info['v3_tile'][0], info['v3_tile'][1]
+        dist = jnp.linalg.norm(state.data.qpos[:2] - info['v3_origin'])
+        up = dist > self.terrain.tile / 2
+        down = (dist < 0.5 * info['v3_cmd_dist']) & ~up
+        level = level + up.astype(jnp.int32) - down.astype(jnp.int32)
+        rng, k = jax.random.split(rng)
+        level = jnp.where(level > self._tile_max_level,
+                          jax.random.randint(k, (), 0, self._tile_max_level + 1), jnp.maximum(level, 0))
+        return self._reset(rng, (kind, level))
+
+    def _outside_arena(self, data):
+        if self.terrain is None:
+            return jnp.bool_(False)
+        span_x, span_y = self.arena.span
+        x, y = data.qpos[0], data.qpos[1]
+        m = self.arena.margin
+        return (x < m) | (x > span_x - m) | (y < m) | (y > span_y - m)
+
+    def _height_scan(self, data):
+        """Pelvis height above the ground at SCAN points (heading frame), minus the nominal height."""
+        p = data.xpos[self._pelvis_id]
+        fwd = data.xmat[self._pelvis_id, :2, 0]
+        fwd = fwd / jnp.maximum(jnp.linalg.norm(fwd), 1e-6)
+        left = jnp.array([-fwd[1], fwd[0]])
+        xy = p[:2] + self._scan_points[:, :1] * fwd + self._scan_points[:, 1:] * left
+        scan = p[2] - self.ground_height(xy[:, 0], xy[:, 1]) - self.nominal_height
+        return jnp.clip(scan, -1., 1.)
 
     # ------------------------------------------------------------------ commands
     def sample_mode_command(self, rng):
@@ -350,12 +487,17 @@ class G1PeriodicV3(G1M1):
 
     # --------------------------------------------------------------------- reset
     def reset(self, rng):
+        return self._reset(rng)
+
+    def _reset(self, rng, tile=None):
         st = self.stage
         s = st.reset_noise
         qpos = self._init_q
         rng, k1, k2, k3, k4, k5, k6, k7 = jax.random.split(rng, 8)
         dxy = jax.random.uniform(k1, (2,), minval=-0.5, maxval=0.5)
-        qpos = qpos.at[0:2].set(qpos[0:2] + dxy)
+        # fold_in keeps the flat env's random streams unchanged.
+        tile_type, tile_level, center = self._sample_tile(jax.random.fold_in(k1, 7), tile)
+        qpos = qpos.at[0:2].set(qpos[0:2] + dxy + center)
         yaw = jax.random.uniform(k2, (1,), minval=-3.14, maxval=3.14)
         quat = mjx_math.axis_angle_to_quat(jnp.array([0., 0., 1.]), yaw)
         qpos = qpos.at[3:7].set(mjx_math.quat_mul(qpos[3:7], quat))
@@ -398,6 +540,8 @@ class G1PeriodicV3(G1M1):
             'v3_t': jnp.int32(0), 'v3_friction': friction, 'v3_friction_next': friction_next,
             'v3_switch_step': switch_step, 'v3_hist_key': hist_key,
             'v3_hist': jnp.zeros((self.history.steps, FRAME_DIM)),
+            'v3_tile': jnp.stack([tile_type, tile_level]), 'v3_scan': self._height_scan(data),
+            'v3_origin': center.astype(jnp.float32), 'v3_cmd_dist': jnp.float32(0.),
         }
         metrics = {f'reward/{k}': jnp.zeros(()) for k in self._config.reward_config.scales.keys()}
         metrics['swing_peak'] = jnp.zeros(())
@@ -433,7 +577,8 @@ class G1PeriodicV3(G1M1):
 
     def _get_termination(self, data):
         base = super()._get_termination(data)
-        return base | (self._pelvis_height(data) < self.stage.min_pelvis_height) | self._tilted(data)
+        return (base | (self._pelvis_height(data) < self.stage.min_pelvis_height) | self._tilted(data)
+                | self._outside_arena(data))
 
     def _privileged(self, data, info, state_obs, contact):
         """Critic-only features (asymmetric actor-critic); never fed to the actor."""
@@ -450,6 +595,7 @@ class G1PeriodicV3(G1M1):
             contact.astype(jnp.float32), force,
             data.sensordata[self._foot_linvel_sensor_adr].ravel(), info['feet_air_time'],
             jnp.stack([sched['duty'], sched['run_blend'], sched['hop'].astype(jnp.float32)]),
+            *([info['v3_scan']] if self.terrain is not None else []),
         ])
         return jnp.where(jnp.isfinite(priv), priv, 0.)
 
@@ -458,7 +604,8 @@ class G1PeriodicV3(G1M1):
         obs = obs[:103].at[9:12].set(info['command'])
         obs = obs.at[99:103].set(jnp.concatenate([jnp.cos(phase), jnp.sin(phase)]))
         hop1 = (info['v3_mode'] == v3.MODE_HOP1).astype(jnp.float32)
-        return jnp.concatenate([obs, info['v3_lift'], hop1[None], info['v3_hist'].reshape(-1)])
+        scan = [info['v3_scan']] if self.history.scan else []
+        return jnp.concatenate([obs, info['v3_lift'], hop1[None], info['v3_hist'].reshape(-1), *scan])
 
     # ------------------------------------------------------------ study features
     def history_frame(self, obs):
@@ -588,6 +735,7 @@ class G1PeriodicV3(G1M1):
                 'v3/term_low_pelvis': (done & (self._pelvis_height(data) < self.stage.min_pelvis_height)
                                        ).astype(jnp.float32),
                 'v3/term_tilt': (done & self._tilted(data)).astype(jnp.float32),
+                'v3/terrain_level': info['v3_tile'][1].astype(jnp.float32),
                 'v3/friction': jnp.where(info['v3_t'] >= info['v3_switch_step'], info['v3_friction_next'],
                                          info['v3_friction']).astype(jnp.float32)}
 
@@ -632,7 +780,9 @@ class G1PeriodicV3(G1M1):
                     v3_lift_air=jnp.where(jnp.any((prev_info['v3_lift'] > 0) & self._foot_contact(nxt.data)),
                                           0., prev_info['v3_lift_air'] + 1.),
                     v3_last_foot_vz=nxt.data.sensordata[self._foot_linvel_sensor_adr][:, 2],
-                    v3_vel_filt=self._track_velocity(nxt.data, prev_info))
+                    v3_vel_filt=self._track_velocity(nxt.data, prev_info),
+                    v3_scan=self._height_scan(nxt.data),
+                    v3_cmd_dist=prev_info['v3_cmd_dist'] + jnp.linalg.norm(prev_command[:2]) * self.dt)
         # Metrics describe the step just simulated: its command, mode and friction.
         metrics = {**nxt.metrics, **self._v3_metrics(nxt.data, {**info, 'command': prev_command,
                                                                  'v3_mode': prev_mode, 'v3_t': prev_info['v3_t']},

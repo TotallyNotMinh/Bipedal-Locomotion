@@ -10,13 +10,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_cli_has_real_training_and_evaluation_options():
-    output = subprocess.check_output([sys.executable, str(ROOT / 'scripts/train_kaggle.py'), '--help'], text=True)
+    output = subprocess.check_output([sys.executable, str(ROOT / 'scripts/train.py'), '--help'], text=True)
     for flag in ('--smoke', '--steps', '--restore', '--eval-only', '--require-gpu'):
         assert flag in output
 
 
 def test_gate_counts_early_falls_and_penalizes_remaining_steps():
-    from scripts.train_kaggle import gate_report
+    from scripts.train import gate_report
 
     result = gate_report(np.array([1000, 1000, 1]), np.array([0.1, 0.3, 1.499]), 1000)
     assert result['survivals'] == 2
@@ -41,7 +41,7 @@ def test_brax_network_config_round_trips(tmp_path):
     jax = pytest.importorskip('jax')
     pytest.importorskip('brax')
     from brax.training.agents.ppo import checkpoint as ppo_checkpoint
-    from scripts.train_kaggle import m1_network_factory
+    from scripts.train import m1_network_factory
 
     factory = m1_network_factory()
     spec = ppo_checkpoint.network_config({'state': (103,)}, 29, True, factory)

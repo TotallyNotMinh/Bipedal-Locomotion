@@ -1,0 +1,23 @@
+<section id="limits">
+<p class="eyebrow">Scope</p>
+<h2>Limits and next experiments</h2>
+<div class="row" style="flex:1;gap:48px;">
+<div class="card" style="flex:1;"><p class="label">Limits</p>
+<ul style="font-size:28px;line-height:1.5;color:var(--soft);margin:8px 0 0;padding-left:32px;">
+<li>One history length (0.1 s), raw stacking only</li>
+<li>Short fine-tuning (98 M steps per run)</li>
+<li>Friction switch to 0.3 was too easy: every model scored about 100 %</li>
+<li>Simulation only; no real robot</li>
+</ul></div>
+<div class="card" style="flex:1;border-color:var(--accent);"><p class="label">Next experiments</p>
+<ul style="font-size:28px;line-height:1.5;color:var(--soft);margin:8px 0 0;padding-left:32px;">
+<li>Longer histories (0.5–1 s)</li>
+<li>A learned history encoder or a recurrent policy</li>
+<li>Harder, held-out perturbations: mass, motor strength, delay</li>
+<li>Motion-capture imitation for a natural gait</li>
+</ul></div>
+</div>
+<p class="small" style="margin-top:32px;"><b>How we kept it honest:</b> zero-weight fair start, a capacity control, 5 seeds, and a bug in our own evaluation found and fixed before any fine-tuned model was scored.</p>
+<p class="pageno"></p>
+<aside>Limits. We tested one history length with simple stacking and short fine-tuning. Our friction-switch test turned out too easy to separate the models. And it is all simulation. The natural next steps are longer histories, a learned encoder or recurrent policy, harder held-out perturbations, and imitation learning for the gait. On rigour: we used a fair start, a capacity control and five seeds, and we caught a bug in our own evaluation where random training pushes leaked into the test, and fixed it before scoring any fine-tuned model.</aside>
+</section>

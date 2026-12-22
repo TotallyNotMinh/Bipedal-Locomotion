@@ -1,0 +1,12 @@
+<section id="why">
+<p class="eyebrow">Interpretation · hypotheses, not results</p>
+<h2>Why might memory not help here?</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;flex:1;">
+<div class="card rise" style="--i:0"><h3>Robust beats adaptive</h3><p class="body">Random training teaches one cautious strategy that works on any floor, so the policy never needs to know the friction.</p></div>
+<div class="card rise" style="--i:1"><h3>0.1 s is short</h3><p class="body">A slip unfolds over several steps (about 0.5 s or more); 5 frames may not span it.</p></div>
+<div class="card rise" style="--i:2"><h3>The present already says a lot</h3><p class="body">Current velocities and the last action already reveal much of what a push or slip changes.</p></div>
+<div class="card rise" style="--i:3"><h3>Raw stacking is hard to use</h3><p class="body">465 extra numbers, 98 M steps of fine-tuning: a learned encoder or longer training may extract more.</p></div>
+</div>
+<p class="pageno"></p>
+<aside>Why no gain? We have hypotheses, not proof. One: domain randomisation teaches a robust strategy that works on every floor, so there is little to gain from identifying the floor. Two: a tenth of a second may be too short to see a slip developing. Three: velocities and the previous action are already in the current input. Four: raw stacking is a weak way to use history, and we only fine-tuned for 98 million steps. Each of these is a concrete next experiment.</aside>
+</section>

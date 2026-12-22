@@ -1,0 +1,37 @@
+:root{--dark:#14202E;--light:#F7F6F2;--paper:#FDFCF9;--line:#E2E0D8;--soft:#4A5568;--soft-dark:#C3CFDA;--accent:#1F5FB8;--accent-light:#7DB0F2;--m1:#2B7BE0;--m2:#EE7233;--m3:#10B494;}
+body{font-family:'Inter',Arial,sans-serif;}
+section{counter-increment:page;box-sizing:border-box;padding:128px 128px 160px;background:var(--light);color:var(--dark);display:flex;flex-direction:column;}
+section.dark{background:var(--dark);color:var(--light);}
+section.accent{background:var(--accent);color:var(--light);}
+h1,h2,h3{font-family:'Space Grotesk',Georgia,sans-serif;margin:0;}
+h1{font-size:96px;font-weight:700;line-height:1.05;}
+h2{font-size:64px;font-weight:600;line-height:1.1;margin:0 0 56px;color:var(--dark);}
+.dark h2,.accent h2{color:var(--light);}
+h3{font-size:40px;font-weight:600;line-height:1.15;margin:0 0 16px;}
+.eyebrow{font-size:24px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:var(--accent);margin:0 0 20px;}
+.dark .eyebrow{color:var(--accent-light);}
+.accent .eyebrow{color:#DCE8FA;}
+p{margin:0;}
+.body{font-size:32px;line-height:1.45;color:var(--soft);}
+.dark .body{color:var(--soft-dark);}
+.small{font-size:24px;line-height:1.4;color:var(--soft);}
+.dark .small{color:var(--soft-dark);}
+.pageno{position:absolute;right:128px;bottom:64px;width:200px;text-align:right;font-size:24px;color:var(--soft);}
+.dark .pageno{color:var(--soft-dark);}
+.pageno::after{content:counter(page);}
+.row{display:flex;gap:32px;}
+.card{flex:1;box-sizing:border-box;background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:40px;}
+.card .body{font-size:28px;}
+.card .label{font-size:24px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--accent);margin:0 0 12px;}
+.model{border-top-width:12px;}
+.model.m1{border-top-color:var(--m1);}
+.model.m2{border-top-color:var(--m2);}
+.model.m3{border-top-color:var(--m3);}
+.big{font-family:'Space Grotesk',Georgia,sans-serif;font-size:120px;font-weight:700;line-height:1;}
+.media{border-radius:12px;object-fit:contain;background:#0E1621;}
+.caption{font-size:24px;line-height:1.4;color:var(--soft);margin-top:20px;}
+.dark .caption{color:var(--soft-dark);}
+.rise{animation:rise 600ms ease-out both;animation-delay:calc(var(--i,0) * 120ms);}
+@keyframes rise{from{opacity:0;transform:translateY(24px);}to{opacity:1;transform:translateY(0);}}
+.fragment{opacity:0;transition:opacity 400ms ease;}
+.fragment.visible{opacity:1;}

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Temporal context for robust bipedal locomotion</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>:root{--dark:#14202E;--light:#F7F6F2;--paper:#FDFCF9;--line:#E2E0D8;--soft:#4A5568;--soft-dark:#C3CFDA;--accent:#1F5FB8;--accent-light:#7DB0F2;--m1:#2B7BE0;--m2:#EE7233;--m3:#10B494;}
+body{font-family:'Inter',Arial,sans-serif;}
+section{counter-increment:page;box-sizing:border-box;padding:128px 128px 160px;background:var(--light);color:var(--dark);display:flex;flex-direction:column;}
+section.dark{background:var(--dark);color:var(--light);}
+section.accent{background:var(--accent);color:var(--light);}
+h1,h2,h3{font-family:'Space Grotesk',Georgia,sans-serif;margin:0;}
+h1{font-size:96px;font-weight:700;line-height:1.05;}
+h2{font-size:64px;font-weight:600;line-height:1.1;margin:0 0 56px;color:var(--dark);}
+.dark h2,.accent h2{color:var(--light);}
+h3{font-size:40px;font-weight:600;line-height:1.15;margin:0 0 16px;}
+.eyebrow{font-size:24px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:var(--accent);margin:0 0 20px;}
+.dark .eyebrow{color:var(--accent-light);}
+.accent .eyebrow{color:#DCE8FA;}
+p{margin:0;}
+.body{font-size:32px;line-height:1.45;color:var(--soft);}
+.dark .body{color:var(--soft-dark);}
+.small{font-size:24px;line-height:1.4;color:var(--soft);}
+.dark .small{color:var(--soft-dark);}
+.pageno{position:absolute;right:128px;bottom:64px;width:200px;text-align:right;font-size:24px;color:var(--soft);}
+.dark .pageno{color:var(--soft-dark);}
+.pageno::after{content:counter(page);}
+.row{display:flex;gap:32px;}
+.card{flex:1;box-sizing:border-box;background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:40px;}
+.card .body{font-size:28px;}
+.card .label{font-size:24px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--accent);margin:0 0 12px;}
+.model{border-top-width:12px;}
+.model.m1{border-top-color:var(--m1);}
+.model.m2{border-top-color:var(--m2);}
+.model.m3{border-top-color:var(--m3);}
+.big{font-family:'Space Grotesk',Georgia,sans-serif;font-size:120px;font-weight:700;line-height:1;}
+.media{border-radius:12px;object-fit:contain;background:#0E1621;}
+.caption{font-size:24px;line-height:1.4;color:var(--soft);margin-top:20px;}
+.dark .caption{color:var(--soft-dark);}
+.rise{animation:rise 600ms ease-out both;animation-delay:calc(var(--i,0) * 120ms);}
+@keyframes rise{from{opacity:0;transform:translateY(24px);}to{opacity:1;transform:translateY(0);}}
+.fragment{opacity:0;transition:opacity 400ms ease;}
+.fragment.visible{opacity:1;}
+</style>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0;}
+#stage>section{position:absolute;inset:0;width:1920px;height:1080px;visibility:hidden;}
+#stage>section.active{visibility:visible;}
+section aside{display:none;}
+body.notes section.active aside{display:block;position:absolute;left:0;right:0;bottom:0;
+  background:rgba(0,0,0,.85);color:#fff;font:26px/1.4 Inter,Arial,sans-serif;padding:24px 48px;z-index:9;}
+img.media,video.media{display:block;}
+.fragment{opacity:1;}
+table{border-collapse:collapse;}
+th{text-align:left;font-weight:600;padding:14px 16px;border-bottom:3px solid var(--dark);}
+td{padding:14px 16px;border-bottom:1px solid var(--line);}
+.dark th{border-bottom-color:var(--light);} .dark td{border-bottom-color:#33445A;}
+body.print *{animation:none!important;transition:none!important;}
+body.print{overflow:visible;height:auto;}
+body.print #stage{position:static;transform:none!important;width:1920px;height:auto;}
+body.print #stage>section{position:relative;visibility:visible;margin:0;}
+</style>
+</head><body>
+<div id="stage">
+<section id="cover" class="dark" style="padding:128px;flex-direction:row;align-items:center;gap:64px;" data-transition="fade">
+<div style="flex:1;display:flex;flex-direction:column;">
+<p class="eyebrow rise" style="--i:0">Unitree G1 · Reinforcement learning · MuJoCo MJX</p>
+<h1 class="rise" style="--i:1">Does a robot walk better with a short memory?</h1>
+<p class="body rise" style="--i:2;margin-top:40px;width:900px;">A controlled study of observation history for robust bipedal locomotion</p>
+<p class="small rise" style="--i:3;margin-top:72px;">[Course name] · [Group name and members] · 11 January 2027</p>
+</div>
+<img src="assets/cover.jpg" alt="Simulated Unitree G1 humanoid running at 2 m/s on a tiled floor" style="width:640px;height:648px;object-fit:cover;border-radius:16px;">
+<aside>Hi everyone. Our project asks one question: if a walking robot can remember the last tenth of a second, does it cope better with things it cannot see, like a slippery floor or a push? We trained a Unitree G1 humanoid in simulation and ran a controlled experiment with five seeds per model. Spoiler: the answer is more interesting than yes.</aside>
+</section>
+
+<section id="question">
+<p class="eyebrow">The question</p>
+<h2>A robot cannot see friction or a push — it can only feel their effects</h2>
+<div class="row" style="flex:1;align-items:stretch;">
+<div class="card rise" style="--i:0"><p class="label">Today</p><h3>Reacts to one instant</h3><p class="body">The policy sees only the current joint angles, velocities and body orientation.</p></div>
+<div class="card rise" style="--i:1"><p class="label">Idea</p><h3>Add 0.1 s of memory</h3><p class="body">Recent frames could reveal a slipping foot or a sudden shove, so the robot adapts sooner.</p></div>
+<div class="card rise" style="--i:2;border-color:var(--accent);"><p class="label">Research question</p><h3>Does history make it more robust?</h3><p class="body">Measured against a fair baseline and a capacity control, over 5 seeds.</p></div>
+</div>
+<p class="pageno"></p>
+<aside>A policy only sees its sensors. Floor friction and external pushes are hidden. But their effects show up over time: a foot slides, the body tilts faster than expected. So the hypothesis is that stacking the last five observation frames, a tenth of a second, lets the network infer what changed and react sooner. The research question: does this history make the policy more robust, compared with a fair baseline and a capacity control?</aside>
+</section>
+
+<section id="platform">
+<p class="eyebrow">The platform</p>
+<h2>A full humanoid, trained with 8,192 robots in parallel</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;flex:1;">
+<div class="card rise" style="--i:0"><p class="label">Robot</p><h3>Unitree G1, 29 joints</h3><p class="body">Simulated in MuJoCo Playground on MJX (JAX), running on one GPU.</p></div>
+<div class="card rise" style="--i:1"><p class="label">Learning</p><h3>PPO, asymmetric actor–critic</h3><p class="body">The critic sees privileged simulator state; the actor sees only on-board signals.</p></div>
+<div class="card rise" style="--i:2"><p class="label">Reward</p><h3>Gait-clock reward</h3><p class="body">A periodic clock shapes stance and swing phases for walking and running.</p></div>
+<div class="card rise" style="--i:3"><p class="label">Compute</p><h3>AWS A10G, about 70 GPU-hours</h3><p class="body">About 23,000 simulation steps per second; total cost about $85.</p></div>
+</div>
+<p class="pageno"></p>
+<aside>Quick context on the setup. Unitree G1, 29 joints, simulated in MuJoCo with the JAX backend, so 8,192 robots train in parallel on one GPU. We use PPO with an asymmetric actor-critic: the critic gets privileged state, but the actor, the part that would run on a real robot, only gets on-board sensors. The reward is built around a gait clock. Everything ran on one AWS A10G, about 70 GPU-hours.</aside>
+</section>
+
+<section id="curriculum">
+<p class="eyebrow">Step 1 · Base policy</p>
+<h2>A gated curriculum taught it to walk, then run</h2>
+<div class="row" style="flex:1;gap:64px;">
+<div style="flex:1;display:flex;flex-direction:column;gap:24px;">
+<table style="font-size:28px;color:var(--dark);width:100%;">
+<tr><th style="width:18%;">Stage</th><th>Skill</th><th style="width:28%;">Passed at block</th></tr>
+<tr><td>S1</td><td>Stand, walk forward</td><td>3</td></tr>
+<tr><td>S2</td><td>Walk all directions, turn</td><td>7</td></tr>
+<tr><td>S3</td><td>Run at 2.0 m/s</td><td>5</td></tr>
+</table>
+<p class="body" style="font-size:28px;">A stage passes only when every gate test does: 90 % survival and tight speed tracking. One block is 49 M steps, about 45 minutes.</p>
+<p class="small"><b>Running emerged in S3:</b> time with both feet in the air rose from 0.4 % (block 1) to 6.8 % (block 4) to 14.1 % (block 5).</p>
+</div>
+<video poster="assets/run.jpg" src="assets/run.mp4" muted loop playsinline preload="auto" class="media" style="width:704px;height:528px;"></video>
+</div>
+<p class="pageno"></p>
+<aside>First we needed a base policy. We retrained a gated curriculum: a stage only passes when every evaluation test passes. S1 standing and walking passed at block 3, S2 multi-directional walking at block 7, and S3 running at block 5. The interesting part is S3: at first the robot just walked very fast. Flight time, both feet off the ground, went from 0.4 percent to 14 percent, so it genuinely learned to run. This S3 checkpoint is the starting point for the experiment.</aside>
+</section>
+
+<section id="design">
+<p class="eyebrow">Step 2 · The experiment</p>
+<h2>Three models that differ only in their inputs</h2>
+<div class="row" style="flex:1;align-items:stretch;">
+<div class="card model m1 rise" style="--i:0"><p class="label">M1 · Baseline</p><h3>Current input</h3><p class="big" style="color:var(--dark);margin:16px 0;">106</p><p class="body">Inputs, exactly as the base policy.</p></div>
+<div class="card model m2 rise" style="--i:1"><p class="label">M2 · Capacity control</p><h3>+ random noise</h3><p class="big" style="color:var(--dark);margin:16px 0;">571</p><p class="body">465 extra inputs of fresh N(0, 1) noise: same network size as M3, no information.</p></div>
+<div class="card model m3 rise" style="--i:2"><p class="label">M3 · History</p><h3>+ 5-step history</h3><p class="big" style="color:var(--dark);margin:16px 0;">571</p><p class="body">The last 5 frames (0.1 s) of gyro, gravity, joint angles, velocities and actions.</p></div>
+</div>
+<p class="small" style="margin-top:32px;"><b>Fair start:</b> all three start from the same S3 checkpoint; the new inputs get zero weights, so at step 0 they act identically (checked before training).</p>
+<p class="pageno"></p>
+<aside>Here is the design. M1 is the baseline with its 106 inputs. M3 adds a 5-step history, 465 extra numbers. But a bigger input layer alone could change results, so M2 is a capacity control: the same 465 extra inputs, filled with random noise. If M3 beats M2, it is the information that helps, not the size. All three start from the same checkpoint with the new inputs set to zero weight, so they begin with identical behaviour. We verified that before training.</aside>
+</section>
+
+<section id="protocol">
+<p class="eyebrow">Step 2 · The experiment</p>
+<h2>Train on random friction and pushes, test on harder cases</h2>
+<div class="row" style="flex:1;gap:48px;">
+<div class="card" style="flex:0 0 640px;"><p class="label">Fine-tuning, identical for all</p>
+<ul style="font-size:28px;line-height:1.5;color:var(--soft);margin:8px 0 0;padding-left:32px;">
+<li>Foot friction drawn from 0.3–1.2 each episode</li>
+<li>Half the episodes switch friction mid-way</li>
+<li>Random pushes every 5–10 s</li>
+<li>2 blocks (98 M steps), same seeds</li>
+<li><b>5 seeds × 3 models = 15 runs</b></li>
+</ul></div>
+<div style="flex:1;display:flex;flex-direction:column;">
+<table style="font-size:28px;color:var(--dark);width:100%;">
+<tr><th style="width:34%;">Test scenario</th><th>What happens</th></tr>
+<tr><td>Nominal</td><td>Friction 1.0, plus all S1–S3 gate tests</td></tr>
+<tr><td>Slippery</td><td>Friction 0.25, <b>lower than any training value</b></td></tr>
+<tr><td>Friction switch</td><td>1.0 → 0.3 at 5 s</td></tr>
+<tr><td>Side push</td><td>1 m/s sideways kick at 5 s</td></tr>
+</table>
+<p class="small" style="margin-top:24px;">Each scenario at walk 0.5, walk 1.0 and run 2.0 m/s; 100 episodes of 20 s per cell. Metrics: survival, speed error, recovery time.</p>
+</div>
+</div>
+<p class="pageno"></p>
+<aside>All three models get exactly the same fine-tuning: random foot friction between 0.3 and 1.2, a friction switch in half the episodes, and random pushes. The robot never observes the friction value. Then we test on four scenarios at three speeds. The slippery test uses friction 0.25, lower than anything in training, so it tests generalisation. Five seeds per model, fifteen runs in total, a hundred episodes per test cell.</aside>
+</section>
+
+<section id="bigwin" class="accent">
+<p class="eyebrow">Finding 1</p>
+<h2>Training under random friction and pushes is the big win</h2>
+<div class="row" style="flex:1;align-items:center;gap:48px;">
+<div class="rise" style="--i:0;flex:1;"><p class="big" style="font-size:88px;">61 → 98 %</p><p class="body" style="color:#DCE8FA;margin-top:20px;">Survival walking 1 m/s on the unseen slippery floor</p></div>
+<div class="rise" style="--i:1;flex:1;"><p class="big" style="font-size:88px;">7 → 41 %</p><p class="body" style="color:#DCE8FA;margin-top:20px;">Survival running 2 m/s on the slippery floor</p></div>
+<div class="rise" style="--i:2;flex:1;"><p class="big" style="font-size:88px;">54 → 77 %</p><p class="body" style="color:#DCE8FA;margin-top:20px;">Survival after a 1 m/s side push at walk 0.5 m/s</p></div>
+</div>
+<p class="small" style="color:#DCE8FA;">Base S3 policy → M1 after fine-tuning; mean of 5 seeds. All three models improve by about the same amount.</p>
+<p class="pageno" style="color:#DCE8FA;"></p>
+<aside>First finding, and the biggest effect: domain randomisation. Fine-tuning under random friction and pushes makes the policy far more robust. Walking on a floor more slippery than anything seen in training goes from 61 to 98 percent survival. Running on it goes from 7 to about 40 percent. After a hard side push, 54 to 77 percent. And this holds for all three models, with or without memory.</aside>
+</section>
+
+<section id="slippery" class="dark">
+<p class="eyebrow">Finding 1 · Seen in simulation</p>
+<h2>Same slippery floor, before and after robust fine-tuning</h2>
+<video poster="assets/slippery.jpg" src="assets/slippery.mp4" muted loop playsinline preload="auto" class="media" style="width:1440px;height:540px;align-self:center;"></video>
+<p class="caption" style="align-self:center;width:1440px;">Friction 0.25, walk 1.0 m/s. Left: base S3 policy. Right: M1 after fine-tuning.</p>
+<p class="pageno"></p>
+<aside>Here is what that looks like. Same floor, friction 0.25, same command. On the left the base policy; on the right after robust fine-tuning. Watch the feet: the fine-tuned policy takes shorter, more careful steps and keeps its footing.</aside>
+</section>
+
+<section id="chart">
+<p class="eyebrow">Finding 2 · All results</p>
+<h2>With or without history, the bars look the same</h2>
+<img src="assets/survival.png" alt="Bar chart of survival rate for M1 (no history), M2 (noise inputs) and M3 (5-step history) across nominal, slippery, friction-switch and side-push scenarios at walk 0.5, walk 1.0 and run 2.0 m/s; dots show the 5 seeds and a dashed line shows the policy before fine-tuning" style="width:1664px;height:555px;object-fit:contain;">
+<p class="caption">Survival rate, mean ± std over 5 seeds; each dot is one seed. Dashed line: the base policy before fine-tuning.</p>
+<p class="pageno"></p>
+<aside>Now the main comparison. Blue is M1 without history, orange is M2 with noise, green is M3 with history. Each dot is a seed. In every scenario, every speed, the blue and green bars overlap within their seed spread. The dashed lines show the base before fine-tuning: all three models clear it by a lot, which is finding one again.</aside>
+</section>
+
+<section id="nohistory">
+<p class="eyebrow">Finding 2 · The numbers</p>
+<h2>A 5-step history gives no measurable gain</h2>
+<table style="font-size:28px;color:var(--dark);width:100%;">
+<tr><th style="width:40%;">Test</th><th style="width:20%;">M1 baseline</th><th style="width:20%;">M2 noise</th><th style="width:20%;">M3 history</th></tr>
+<tr><td>Slippery, run 2.0 m/s (survival)</td><td>41 ± 12 %</td><td>32 ± 6 %</td><td>38 ± 4 %</td></tr>
+<tr><td>Side push, walk 0.5 m/s</td><td>77 ± 3 %</td><td>70 ± 5 %</td><td>77 ± 9 %</td></tr>
+<tr><td>Side push, walk 1.0 m/s</td><td>81 ± 2 %</td><td>80 ± 3 %</td><td>78 ± 5 %</td></tr>
+<tr><td>Side push, run 2.0 m/s</td><td>93 ± 2 %</td><td>90 ± 3 %</td><td>93 ± 3 %</td></tr>
+<tr><td>Recovery after friction switch, walk 0.5</td><td>2.1 ± 1.4 s</td><td>5.0 ± 1.9 s</td><td>2.0 ± 2.0 s</td></tr>
+<tr><td>Old skills kept (gate tests passed)</td><td>50 / 50</td><td>48 / 50</td><td>50 / 50</td></tr>
+</table>
+<div class="row" style="margin-top:40px;">
+<p class="body" style="flex:1;font-size:28px;"><b style="color:var(--dark);">M3 ≈ M1:</b> every gap is smaller than the spread between seeds.</p>
+<p class="body" style="flex:1;font-size:28px;"><b style="color:var(--dark);">M2 is worst:</b> useless inputs cost robustness, so a bigger network is not a free win.</p>
+</div>
+<p class="pageno"></p>
+<aside>The numbers confirm it. M3 and M1 are within one standard deviation everywhere: survival, recovery time, and retention of old skills. So our hypothesis is not supported. The control tells us something too: M2, with noise inputs, is consistently a bit worse, and it is the only model that lost an old skill. Extra inputs are not free. That means M3 matching M1 is not nothing: the history carries enough signal to cancel that cost, just not enough to beat the baseline.</aside>
+</section>
+
+<section id="pushvideo" class="dark">
+<p class="eyebrow">Finding 2 · Seen in simulation</p>
+<h2>Same push, with and without memory</h2>
+<video poster="assets/push.jpg" src="assets/push.mp4" muted loop playsinline preload="auto" class="media" style="width:1440px;height:540px;align-self:center;"></video>
+<p class="caption" style="align-self:center;width:1440px;">1 m/s sideways push at t = 5 s, walk 0.5 m/s, seed 0. Left: M1 (no history). Right: M3 (5-step history).</p>
+<p class="pageno"></p>
+<aside>And here is the same push applied to M1 and M3 at the same moment. Both stumble and both recover in a similar way. That matches the numbers: memory does not change how the robot handles the push.</aside>
+</section>
+
+<section id="why">
+<p class="eyebrow">Interpretation · hypotheses, not results</p>
+<h2>Why might memory not help here?</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;flex:1;">
+<div class="card rise" style="--i:0"><h3>Robust beats adaptive</h3><p class="body">Random training teaches one cautious strategy that works on any floor, so the policy never needs to know the friction.</p></div>
+<div class="card rise" style="--i:1"><h3>0.1 s is short</h3><p class="body">A slip unfolds over several steps (about 0.5 s or more); 5 frames may not span it.</p></div>
+<div class="card rise" style="--i:2"><h3>The present already says a lot</h3><p class="body">Current velocities and the last action already reveal much of what a push or slip changes.</p></div>
+<div class="card rise" style="--i:3"><h3>Raw stacking is hard to use</h3><p class="body">465 extra numbers, 98 M steps of fine-tuning: a learned encoder or longer training may extract more.</p></div>
+</div>
+<p class="pageno"></p>
+<aside>Why no gain? We have hypotheses, not proof. One: domain randomisation teaches a robust strategy that works on every floor, so there is little to gain from identifying the floor. Two: a tenth of a second may be too short to see a slip developing. Three: velocities and the previous action are already in the current input. Four: raw stacking is a weak way to use history, and we only fine-tuned for 98 million steps. Each of these is a concrete next experiment.</aside>
+</section>
+
+<section id="limits">
+<p class="eyebrow">Scope</p>
+<h2>Limits and next experiments</h2>
+<div class="row" style="flex:1;gap:48px;">
+<div class="card" style="flex:1;"><p class="label">Limits</p>
+<ul style="font-size:28px;line-height:1.5;color:var(--soft);margin:8px 0 0;padding-left:32px;">
+<li>One history length (0.1 s), raw stacking only</li>
+<li>Short fine-tuning (98 M steps per run)</li>
+<li>Friction switch to 0.3 was too easy: every model scored about 100 %</li>
+<li>Simulation only; no real robot</li>
+</ul></div>
+<div class="card" style="flex:1;border-color:var(--accent);"><p class="label">Next experiments</p>
+<ul style="font-size:28px;line-height:1.5;color:var(--soft);margin:8px 0 0;padding-left:32px;">
+<li>Longer histories (0.5–1 s)</li>
+<li>A learned history encoder or a recurrent policy</li>
+<li>Harder, held-out perturbations: mass, motor strength, delay</li>
+<li>Motion-capture imitation for a natural gait</li>
+</ul></div>
+</div>
+<p class="small" style="margin-top:32px;"><b>How we kept it honest:</b> zero-weight fair start, a capacity control, 5 seeds, and a bug in our own evaluation found and fixed before any fine-tuned model was scored.</p>
+<p class="pageno"></p>
+<aside>Limits. We tested one history length with simple stacking and short fine-tuning. Our friction-switch test turned out too easy to separate the models. And it is all simulation. The natural next steps are longer histories, a learned encoder or recurrent policy, harder held-out perturbations, and imitation learning for the gait. On rigour: we used a fair start, a capacity control and five seeds, and we caught a bug in our own evaluation where random training pushes leaked into the test, and fixed it before scoring any fine-tuned model.</aside>
+</section>
+
+<section id="close" class="dark" style="padding:128px;justify-content:center;">
+<p class="eyebrow">Takeaway</p>
+<h1 style="width:1500px;">Train for the unexpected first. Memory alone did not make the robot more robust.</h1>
+<div class="row" style="margin-top:72px;gap:64px;">
+<p class="body" style="flex:1;"><b style="color:var(--light);">Robust training:</b> 61 → 98 % survival on an unseen slippery floor.</p>
+<p class="body" style="flex:1;"><b style="color:var(--light);">5-step history:</b> no measurable gain over 5 seeds.</p>
+<p class="body" style="flex:1;"><b style="color:var(--light);">Next:</b> longer memory and learned encoders.</p>
+</div>
+<p class="small" style="margin-top:96px;">Questions? · Live demo: drive the robot with the keyboard</p>
+<aside>To sum up: training under random friction and pushes made the biggest difference. Adding a short memory, in this form, gave no measurable gain, and a fair control showed that extra inputs are not free. A negative result, but a clean one, and it points to clear next experiments. Thank you. We are happy to take questions, and we can show the keyboard demo.</aside>
+</section>
+
+</div>
+<script>
+const stage=document.getElementById('stage');
+const slides=[...stage.children];
+const print=location.hash.startsWith('#print');
+const only=parseInt(location.hash.slice(6));
+let cur=0;
+function fit(){if(print)return;const s=Math.min(innerWidth/1920,innerHeight/1080);
+  stage.style.transform=`scale(${s}) translate(-50%,-50%)`;}
+function show(i){cur=Math.max(0,Math.min(slides.length-1,i));
+  slides.forEach((el,k)=>{el.classList.toggle('active',k===cur);
+    el.querySelectorAll('video').forEach(v=>{if(k===cur){v.currentTime=0;v.play().catch(()=>{});}else v.pause();});});
+  history.replaceState(null,'','#'+(cur+1));}
+if(print){document.body.classList.add('print');
+  slides.forEach(el=>el.querySelectorAll('video').forEach(v=>{const im=document.createElement('img');
+    im.src=v.poster;im.className=v.className;im.style.cssText=v.style.cssText;v.replaceWith(im);}));
+  if(only)slides.forEach((el,k)=>{if(k!==only-1)el.style.cssText+=';position:absolute;left:-4000px;visibility:hidden;';});}
+else{addEventListener('resize',fit);fit();
+  show((parseInt(location.hash.slice(1))||1)-1);
+  addEventListener('keydown',e=>{
+    if(['ArrowRight','PageDown',' ','Enter'].includes(e.key))show(cur+1);
+    else if(['ArrowLeft','PageUp','Backspace'].includes(e.key))show(cur-1);
+    else if(e.key==='Home')show(0);else if(e.key==='End')show(slides.length-1);
+    else if(e.key==='n'||e.key==='N')document.body.classList.toggle('notes');
+    else if(e.key==='f'||e.key==='F')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();});
+  addEventListener('click',e=>{if(e.target.tagName!=='VIDEO')show(cur+(e.clientX<innerWidth/3?-1:1));});}
+</script>
+</body></html>

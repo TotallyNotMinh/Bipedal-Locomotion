@@ -1,0 +1,12 @@
+<section id="platform">
+<p class="eyebrow">The platform</p>
+<h2>A full humanoid, trained with 8,192 robots in parallel</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;flex:1;">
+<div class="card rise" style="--i:0"><p class="label">Robot</p><h3>Unitree G1, 29 joints</h3><p class="body">Simulated in MuJoCo Playground on MJX (JAX), running on one GPU.</p></div>
+<div class="card rise" style="--i:1"><p class="label">Learning</p><h3>PPO, asymmetric actor–critic</h3><p class="body">The critic sees privileged simulator state; the actor sees only on-board signals.</p></div>
+<div class="card rise" style="--i:2"><p class="label">Reward</p><h3>Gait-clock reward</h3><p class="body">A periodic clock shapes stance and swing phases for walking and running.</p></div>
+<div class="card rise" style="--i:3"><p class="label">Compute</p><h3>AWS A10G, about 70 GPU-hours</h3><p class="body">About 23,000 simulation steps per second; total cost about $85.</p></div>
+</div>
+<p class="pageno"></p>
+<aside>Quick context on the setup. Unitree G1, 29 joints, simulated in MuJoCo with the JAX backend, so 8,192 robots train in parallel on one GPU. We use PPO with an asymmetric actor-critic: the critic gets privileged state, but the actor, the part that would run on a real robot, only gets on-board sensors. The reward is built around a gait clock. Everything ran on one AWS A10G, about 70 GPU-hours.</aside>
+</section>

@@ -1,0 +1,13 @@
+{"v":5,"createdOnFiles":{"v":1,"at":"2026-12-21T16:14:16Z"},"lists":"css","format":{"v":1,"shared":["project/deck.css"]},
+"title":"Temporal context for robust bipedal locomotion",
+"cover":"cover",
+"order":["cover","question","platform","curriculum","design","protocol","bigwin","slippery","chart","nohistory","pushvideo","why","limits","close"],
+"sections":{
+"s1":{"description":"Why a short memory might help a walking robot","start":"cover"},
+"s2":{"description":"How the base walking and running policy was built","start":"platform"},
+"s3":{"description":"The controlled M1 / M2 / M3 experiment","start":"design"},
+"s4":{"description":"Results: robust training wins, history adds nothing measurable","start":"bigwin"},
+"s5":{"description":"Limits and next steps","start":"limits"}},
+"faces":{"space-grotesk":{"family":"Space Grotesk","href":"https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap"},
+"inter":{"family":"Inter","href":"https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap"}},
+"designSystems":[]}

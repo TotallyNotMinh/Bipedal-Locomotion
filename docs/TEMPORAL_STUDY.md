@@ -1,6 +1,6 @@
 # Temporal-context study (M1 / M2 / M3)
 
-Answers research question RQ2 of [`PLAN-1.md`](PLAN-1.md): **does a short history of
+Parts 2 and 3 of [`PLAN.md`](PLAN.md): **does a short history of
 observations help the G1 policy cope with dynamics it cannot see, such as a sudden change of
 floor friction or a push?**
 
@@ -74,82 +74,18 @@ $PYTHON scripts/render_compare_video.py --scenario push --command 1.0 0 0 \
 `run_temporal_study.py` keeps its progress in `runs/study/state.json`. Create `runs/study/STOP`
 to pause it after the current block or evaluation, then run the same command again to resume.
 For a quick check of the whole pipeline, use a small run:
-`--seeds 1 --blocks 1 --block-steps 2560000 --num-envs 1024 --num-minibatches 8 --scenarios nominal push --cases walk0p5 --skip-retention`.
+`--seeds 1 --blocks 1 --block-steps 2457600 --num-envs 1024 --num-minibatches 8 --scenarios nominal push --cases walk0p5 --skip-retention`.
 
 A single evaluation by hand:
 
 ```bash
-$PYTHON scripts/train_kaggle.py --eval-only --restore <checkpoint> \
+$PYTHON scripts/train.py --eval-only --restore <checkpoint> \
   --v3-stage configs/stages/periodic_v3_T_robust.json --eval-command 1.0 0 0 \
   --eval-scenario push --output-dir /tmp/eval_push
 ```
 
 The history setting is read from the checkpoint's `m1_config.json`. The script refuses a
 `--history-steps` that does not match the checkpoint's input size.
-
-## Optional: gait-style fine-tune (S3_style), after the study
-
-A gait probe of the S2 policy found three differences from human walking:
-
-- the stance knees bend 41–48°;
-- at 1 m/s the robot takes 157 steps/min;
-- at 0.5 m/s the arms barely swing.
-
-The reward causes this. The pelvis-height target comes from the `knees_bent` keyframe (0.755 m, with
-the knees at 38°). The knee penalty only starts at 1.0 rad (57°), so it never applies.
-`configs/stages/periodic_v3_S3_style.json` makes these changes:
-
-| Setting | S3 | S3_style |
-|---|---|---|
-| Pelvis-height target | 0.755 m (keyframe) | 0.78 m (knees at about 23°) |
-| `knee_stance_max` | 1.0 rad | 0.5 rad |
-| Gait clock (`walk_freq_base` + `walk_freq_gain` × speed) | 1.0 + 0.3 × v Hz | 0.85 + 0.2 × v Hz |
-| `arm_gain_walk` | 0.5 | 0.8 |
-| `lambda_style` | 0.8 | 1.0 |
-
-Observations and actions are the same as in S3, so the S3 checkpoint warm-starts directly. The S1–S3 gates
-still apply. `--min-blocks 2` forces at least two blocks of training, even if the gates already pass after
-the first.
-
-```bash
-$PYTHON -u scripts/run_v3_curriculum.py --run-dir runs/style --start-stage S3 \
-  --init-checkpoint <S3 passed_checkpoint> --stage-file S3=configs/stages/periodic_v3_S3_style.json \
-  --gamma 0.97 --seed 7 --min-blocks 2 --max-blocks 4 --patience 3 --stop-after S3
-# compare the gait before and after
-$PYTHON scripts/probe_v3_policy.py --checkpoint <style checkpoint> \
-  --stage configs/stages/periodic_v3_S3_style.json --cases fwd0p5 fwd1p0 back0p4 left0p3 turn --out runs/style/probe.json
-```
-
-Use the style policy only for the demo and gait figures, and label it in every video. The M1/M2/M3
-results all come from the unchanged S3 base policy.
-
-### S3_style result (2026-12-21)
-
-Run log:
-- passed at block 2: all 8 S1–S3 gates pass, and run2p0 has 17 % flight;
-- checkpoint `runs/style/S3_block02/train/checkpoints/000049152000`;
-- probes: `study_results/probe_base.json` and `probe_style.json`.
-
-| Walk 0.5 / 1.0 m/s | Before (S3 base) | S3_style | Human reference |
-|---|---|---|---|
-| Mean knee flexion | 46° / 46° | **34° / 35°** | about 15–25° |
-| Cadence (steps/min) | 138 / 159 | **114 / 144** | about 100–120 |
-| Double support | 26 % / 24 % | 21 % / 16 % | about 20 % |
-| Arm–leg coupling (contralateral corr.) | −0.07 / +0.12 | **+0.77 / +0.81** | strongly positive |
-| Pelvis height | 0.75 m | 0.77 m | — |
-
-The gait is clearly less crouched, slower-stepping and has real arm swing, though the knees are
-still more bent than a human's. The running gait is unchanged (flight 15 → 18 %). Demo only:
-not part of the M1/M2/M3 comparison.
-
-Videos are in `runs/videos/` on the server, and `runs/aws/videos/` locally:
-
-| File | Content |
-|---|---|
-| `gait_walk0p5.mp4`, `gait_walk1p0.mp4` | Base vs S3_style |
-| `slippery_base_vs_M1.mp4` | μ 0.25, before vs after robust fine-tune |
-| `push_M1_vs_M3.mp4` | M1 vs M3 under the same push |
-| `run2p0.mp4` | Running at 2.0 m/s |
 
 ## Results
 
@@ -198,13 +134,13 @@ Retention (S1–S3 gates at nominal friction): M1 50/50, M3 50/50, M2 48/50 (lef
 
 | Date (UTC) | Event |
 |---|---|
-| 2026-12-18 16:34 | Curriculum S1→S3 started (`scripts/aws/run_curriculum.sh`, seed 42, γ 0.97) |
+| 2026-12-18 16:34 | Curriculum S1→S3 started (seed 42, γ 0.97) |
 | 2026-12-18 19:27 | S1 passed at block 3 |
 | 2026-12-19 04:32 | S2 passed at block 7 (back0p4 and left0p3 were the last to pass) |
 | 2026-12-19 11:23 | **S3 passed at block 5**: run2p0 flight 0.4 % (block 1) → 6.8 % (block 4) → 14.1 % (block 5), double support 0.8 %. Base = `runs/curriculum/S3_block05/train/checkpoints/000049152000` |
-| 2026-12-19 12:18 | Study started (`scripts/aws/run_study.sh`); sanity check OK (walk0p5 survival 0.90 / 0.90 / 0.90, error 0.139 / 0.134 / 0.135) |
+| 2026-12-19 12:18 | Study started; sanity check OK (walk0p5 survival 0.90 / 0.90 / 0.90, error 0.139 / 0.134 / 0.135) |
 | 2026-12-19 14:20 | Found that random stage pushes leaked into evaluation; fixed in `e0b70cc`. Only the base evaluation was affected; it is redone after the study (old results kept in `runs/study/base/eval_with_random_pushes`) |
-| 2026-12-20 09:30 | Two more seeds queued: `scripts/aws/after_study.sh` waits for the 3-seed run, re-evaluates the base, then runs `scripts/aws/run_study_5seeds.sh` |
+| 2026-12-20 09:30 | Two more seeds queued: after the 3-seed run, the base is re-evaluated and seeds 3–4 run |
 
 One block (49 M steps) takes about 42–45 min on the A10G (about 23 k steps/s); evaluating one job
 (19 cells) takes about 95 min, so one (model, seed) job takes about 3 h.
@@ -228,6 +164,29 @@ Early reading, not a conclusion:
 - The M1–M3 gap is smaller than the seed-to-seed spread so far.
 - M2 tends to be the weakest under pushes.
 - `friction_switch` (1.0 → 0.3, inside the training range) is too easy to separate the models; say so in the talk.
+
+## Follow-up experiments (planned 2026-12-22, H100)
+
+The 5-seed study does not say *why* history gave no gain. Each follow-up tests one explanation.
+Settings stay the same as the main study: the same base checkpoint, stage, `--num-envs 8192`,
+`--num-minibatches 32` and seeds. This keeps the results directly comparable.
+
+| Exp. | Explanation tested | Run | Cost |
+|---|---|---|---|
+| A | 0.1 s is too short | `runs/study_K25`: M2 + M3 with K = 25 (0.5 s), 3 seeds; M1 seeds 0–2 reused from `runs/study` | 6 jobs × 2 blocks |
+| B | 2 blocks are too few to learn to use the zero-initialised history inputs | `runs/study_long`: M1 + M3, K = 5, 8 blocks, 3 seeds, also evaluated after blocks 2 and 4 (`--eval-blocks 2 4`) | 6 jobs × 8 blocks |
+
+Run both in order with `scripts/fpt/run_followups.sh`; it ends with
+`scripts/compare_temporal_followups.py`. That script writes `followups.md`, `by_block.md` and
+survival-against-blocks plots to `runs/followups_analysis/`.
+
+How to read the results:
+
+| Result | Conclusion |
+|---|---|
+| K25 M3 > M1 and > K25 M2 | the window was too short |
+| long M3 > long M1, gap growing with blocks | the history needed more training to be used |
+| M3 ≈ M1 everywhere | stronger negative result: with this domain randomisation, stacked history is not needed for friction or pushes |
 
 ## Scope: what was not done, and why
 
