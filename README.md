@@ -316,6 +316,8 @@ Follow `KAGGLE_GUIDE.md` to set up and train on Kaggle:
 | `m1_multiskill_flat_325m_seed42_params` | 325M | Colab Pro L4 | **`+53.92`** | Multi-Skill v3 (`swing_peak=68.6`, `upper_body=+101.1`, `skill_specific=+3243.8`) |
 | `m1_multiskill_terrains_d45_153m_seed42_params` | 153M | Colab T4 + A100 | `+38.63` (peak) | Multi-Skill on 4 mixed non-flat terrains (`d=0.45`, 5/5 10s `walk_run` trials) |
 
+For a detailed breakdown of 20-second full-episode survival rates across flat and mixed non-flat terrain runs (along with curriculum thresholds from `configs/terrain.yaml`), see [Terrain Evaluation & Survival Rate Summary](reports/terrain_success_rate_summary.md).
+
 ### Training Multi-Skill on Procedural Non-Flat Terrains (MJX)
 `src/envs/g1_custom_terrain_wrapper.py` injects the procedural heightfields from `configs/terrain.yaml` directly into `G1JoystickRoughTerrain` (`mj_model` & `mjx_model`, $32\text{ m} \times 32\text{ m}$ arena) with terrain-aware spawning, ground-relative `feet_phase` compensation, and ground-relative foot/pelvis clearance for Multi-Skill rewards.
 
