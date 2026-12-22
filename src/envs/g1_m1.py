@@ -219,7 +219,7 @@ def with_timeout_targets(base_loss):
 
 
 def evaluate_trial(env, policy, rng, horizon, reset=None, window_steps=None, recovery_from_step=None,
-                   recovery_threshold=None):
+                   recovery_threshold=None, track_distance=False):
     """Returns (survived_steps, mean_error); with ``window_steps`` also the mean
     error of the velocity averaged over the last ``window_steps`` steps (about one
     gait cycle), which ignores intra-stride sway. Falls count as FALL_ERROR_MPS.
@@ -233,7 +233,10 @@ def evaluate_trial(env, policy, rng, horizon, reset=None, window_steps=None, rec
     With ``recovery_from_step`` (and a window) it also returns, last, the number of
     steps from that step until the windowed error is back at or below
     ``recovery_threshold`` for good (the last step at which it exceeded the
-    threshold, plus one; 0 if it never did). Falls return ``horizon``."""
+    threshold, plus one; 0 if it never did). Falls return ``horizon``.
+
+    With ``track_distance`` (and a window) it returns, very last, the horizontal distance (m)
+    from the start position to the last position before a fall or the end (terrain study)."""
     reset_key, action_key = jax.random.split(rng)
     state = (reset or env.reset)(reset_key)
     window = int(window_steps or 1)
@@ -241,7 +244,7 @@ def evaluate_trial(env, policy, rng, horizon, reset=None, window_steps=None, rec
     min_air = int(round(0.1 / env.dt)) if gait else 0
 
     def step(carry, t):
-        s, alive, length, total_error, total_avg, buf, stats, amax, air, prev, last_bad = carry
+        s, alive, length, total_error, total_avg, buf, stats, amax, air, prev, last_bad, pos = carry
         action, _ = policy(s.obs, action_key)
         command = s.info['command'][:2]
         candidate = env.step(s, action)
@@ -274,17 +277,20 @@ def evaluate_trial(env, policy, rng, horizon, reset=None, window_steps=None, rec
                 jnp.sum(w * amax), jnp.sum(w)])
             amax = jnp.where(contact, 0., amax)
             prev = contact
+        pos = jnp.where(active, candidate.data.qpos[:2], pos)
         return (candidate, active, length + active.astype(jnp.int32), total_error + error,
-                total_avg + avg_error, buf, stats, amax, air, prev, last_bad), None
+                total_avg + avg_error, buf, stats, amax, air, prev, last_bad, pos), None
 
     init = (state, jnp.bool_(True), jnp.int32(0), jnp.float32(0), jnp.float32(0), jnp.zeros((window, 2)),
             jnp.zeros(5), jnp.zeros(2), jnp.zeros(2, jnp.int32), jnp.ones(2, bool),
-            jnp.int32(-1 if recovery_from_step is None else recovery_from_step - 1))
-    (_, _, length, error, avg, _, stats, _, _, _, last_bad), _ = jax.lax.scan(step, init, jnp.arange(horizon))
+            jnp.int32(-1 if recovery_from_step is None else recovery_from_step - 1), state.data.qpos[:2])
+    (_, _, length, error, avg, _, stats, _, _, _, last_bad, pos), _ = jax.lax.scan(step, init, jnp.arange(horizon))
     if window_steps is None:
         return length, error / horizon
     out = (length, error / horizon, avg / horizon) + ((stats,) if gait else ())
     if recovery_from_step is not None:
         recovery = jnp.where(length < horizon, horizon, last_bad + 1 - recovery_from_step)
         out = out + (recovery,)
+    if track_distance:
+        out = out + (jnp.linalg.norm(pos - state.data.qpos[:2]),)
     return out

@@ -124,6 +124,7 @@ def evaluate(run, block_dir, checkpoint, stage_file, cases, extra_args=(), prefi
         results[name] = dict(survival=survival, error=error, inst_error=inst, error_limit=limit,
                              flight=flight, double_support=double, lift_touch=touch, apex=apex,
                              gait_ok=gait_ok_,
+                             distance=report.get('mean_distance_m'),
                              recovered_fraction=report.get('recovered_fraction'),
                              mean_recovery_s=report.get('mean_recovery_s'),
                              median_steps=lengths[len(lengths) // 2],
@@ -133,7 +134,8 @@ def evaluate(run, block_dir, checkpoint, stage_file, cases, extra_args=(), prefi
                  f'flight={flight if flight is None else round(flight, 3)} '
                  f'DS={double if double is None else round(double, 3)} '
                  f'touch={touch if touch is None else round(touch, 3)} '
-                 f'apex={apex if apex is None else round(apex, 3)}{"" if gait_ok_ else " GAIT-FAIL"} passed={results[name]["passed"]}')
+                 f'apex={apex if apex is None else round(apex, 3)}{"" if gait_ok_ else " GAIT-FAIL"} passed={results[name]["passed"]}'
+                 + (f' dist={results[name]["distance"]:.2f}m' if results[name]['distance'] is not None else ''))
     return results
 
 

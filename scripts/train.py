@@ -281,6 +281,10 @@ def main():
             raise SystemExit(f"Checkpoint actor input is {dims['state']} but history {history} gives "
                              f'{want.state_dim}; expand the checkpoint (scripts/expand_obs_checkpoint.py) '
                              'or pass matching --history-steps')
+        if args.privileged_critic and dims.get('privileged_state', want.privileged_dim) != want.privileged_dim:
+            raise SystemExit(f"Checkpoint critic input is {dims['privileged_state']} but the env gives "
+                             f'{want.privileged_dim}; on terrain expand it with --critic-scan '
+                             '(scripts/expand_obs_checkpoint.py)')
         del want
 
     if not args.eval_only:
@@ -366,13 +370,16 @@ def main():
     elif perturb is not None and perturb.friction_after is not None and not args.smoke:
         recovery = dict(recovery_from_step=int(round(perturb.switch_s / env.dt)),
                         recovery_threshold=max(0.08, 0.2 * math.hypot(command[0], command[1])))
+    distance = bool(args.eval_terrain) and window is not None
     def trial(key):
-        return evaluate_trial(env, policy, key, horizon, window_steps=window, **recovery)
+        return evaluate_trial(env, policy, key, horizon, window_steps=window, **recovery,
+                              track_distance=distance)
     evaluate = jax.jit(jax.vmap(trial))
     digest = checkpoint_sha256(restore)
     run.mkdir(parents=True, exist_ok=True)
     results = [jax.device_get(evaluate(keys[i:i + batch])) for i in range(0, trials, batch)]
     groups = [np.concatenate(group) for group in zip(*results)]
+    distances = groups.pop() if distance else None
     lengths, errors = groups[0], groups[1]
     avg_errors = groups[2] if len(groups) > 2 else None
     report = gate_report(lengths, errors, horizon)
@@ -395,6 +402,9 @@ def main():
         report['recovery_threshold_mps'] = recovery['recovery_threshold']
         report['recovered_fraction'] = float(ok.mean())
         report['mean_recovery_s'] = float(rec_steps[ok].mean() * env.dt) if ok.any() else None
+    if distances is not None:
+        report['mean_distance_m'] = float(distances.mean())
+        report['commanded_distance_m'] = float(math.hypot(command[0], command[1]) * horizon * env.dt)
     gate_a = command == (0.5, 0.0, 0.0) and args.reward_profile == 'reference'
     if not gate_a:
         report.pop('passed')
@@ -413,7 +423,8 @@ def main():
                   error_cap_mps=FALL_ERROR_MPS,
                   per_trial=[{'survived_steps': int(n), 'mean_tracking_error_mps': float(e),
                               **({'mean_avg1s_tracking_error_mps': float(avg_errors[i])}
-                                 if avg_errors is not None else {})}
+                                 if avg_errors is not None else {}),
+                              **({'distance_m': float(distances[i])} if distances is not None else {})}
                              for i, (n, e) in enumerate(zip(lengths, errors))])
     # Report indices rather than interpolate arbitrary YAML values into paths.
     name = 'gate_a.json' if gate_a else 'tracking.json'

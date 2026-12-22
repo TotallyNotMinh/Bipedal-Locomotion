@@ -180,7 +180,7 @@ def tick(a, token, chat_id, st, poll_seconds):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--runs', nargs='+', type=Path,
-                   default=[ROOT / 'runs/study_K25', ROOT / 'runs/study_long'])
+                   default=[ROOT / 'runs/study_K25', ROOT / 'runs/study_long', ROOT / 'runs/terrain_study'])
     p.add_argument('--heartbeat-hours', type=float, default=3.0)
     p.add_argument('--test', action='store_true', help='Send one status message now')
     p.add_argument('--loop', action='store_true',

@@ -71,7 +71,7 @@ def test_obs_and_privileged_sizes_grow_by_history(env, rollout):
         assert np.isfinite(obs).all()
         np.testing.assert_allclose(priv[:env.state_dim], obs)
     record = env._config.periodic_v3.to_dict()
-    assert record['history'] == dict(steps=K, source='real') and record['perturbation']['friction_after'] == 0.3
+    assert record['history'] == dict(steps=K, source='real', scan=False) and record['perturbation']['friction_after'] == 0.3
 
 
 def test_real_history_starts_as_copies_then_shifts(rollout):
@@ -137,9 +137,12 @@ def test_default_env_is_unchanged():
 def test_trainer_history_resolution():
     from scripts.train import resolve_history
     rec = {'history': {'steps': 5, 'source': 'noise'}}
-    assert resolve_history(None, None, rec, eval_only=True) == dict(steps=5, source='noise')
-    assert resolve_history(None, None, {}, eval_only=False) == dict(steps=0, source='real')
-    assert resolve_history(5, 'real', {}, eval_only=False) == dict(steps=5, source='real')
+    assert resolve_history(None, None, rec, eval_only=True) == dict(steps=5, source='noise', scan=False)
+    assert resolve_history(None, None, {}, eval_only=False) == dict(steps=0, source='real', scan=False)
+    assert resolve_history(5, 'real', {}, eval_only=False) == dict(steps=5, source='real', scan=False)
+    assert resolve_history(None, None, {'history': {'steps': 0, 'scan': True}}, eval_only=True)['scan']
+    with pytest.raises(ValueError):
+        resolve_history(None, None, {'history': {'steps': 0, 'scan': True}}, eval_only=True, scan=False)
     with pytest.raises(ValueError):
         resolve_history(3, None, rec, eval_only=True)
 

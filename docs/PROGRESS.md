@@ -68,13 +68,20 @@ _Cập nhật: 22/12/2026. Định hướng chung xem ở [PLAN.md](PLAN.md)._
 
 **Còn lại:**
 
-1. ✅ `scripts/train.py`: đã có `--eval-terrain TYPE D` và `--terrain-scan` (oracle).
-2. `expand_obs_checkpoint.py`: thêm input height scan cho critic khi warm-start từ base.
-3. `run_temporal_study.py`: thêm M_oracle và 19 ca test địa hình (6 loại × 3 mức + phẳng).
-4. Stage config `configs/stages/periodic_v3_T_terrain.json`: chỉ đi bộ 0.3–1.0 m/s, giữ ma sát và
-   cú đẩy ngẫu nhiên.
-5. Đưa code lên H100 sau khi B xong (24/12), chạy thử ngắn, rồi **pilot** M1 và oracle (25–27/12).
-6. Study chính: 4 model × 3 seed, K = 25 (30/12 – 05/01). Chi tiết ở PLAN.md mục 5.
+1. ✅ `scripts/train.py`: đã có `--eval-terrain TYPE D` và `--terrain-scan` (oracle); eval địa hình
+   ghi thêm quãng đường đi được (`mean_distance_m`).
+2. ✅ `expand_obs_checkpoint.py`: `--critic-scan` / `--actor-scan`. Normaliser của scan lấy mean/std
+   ước lượng từ địa hình train (`terrain_v3.scan_statistics`, std ≈ 0.03–0.13), không phải std 1.
+3. ✅ `run_temporal_study.py`: M_oracle; stage có địa hình thì tự dùng 19 ca test (đi thẳng 0.6 m/s,
+   ma sát thường, không đẩy). Sanity check theo từng model, nên study chính dùng lại job của pilot.
+4. ✅ Stage `configs/stages/periodic_v3_T_terrain.json`; launcher `scripts/fpt/run_terrain.sh pilot|main`
+   (thư mục `runs/terrain_study`).
+5. ✅ Test: `tests/test_terrain_study.py` + toàn bộ `test_temporal_study.py`, `test_m1_trainer.py` pass.
+   Chạy thử train trên laptop không được (hết RAM khi compile), nên chạy thử trên H100.
+6. Đưa code lên H100 sau khi B xong (24/12), chạy thử ngắn (`--smoke` với init oracle), rồi
+   **pilot** M1 và oracle (25–27/12): `bash scripts/fpt/run_terrain.sh pilot`.
+7. Study chính: `bash scripts/fpt/run_terrain.sh main`, 4 model × 3 seed, K = 25 (30/12 – 05/01).
+   Chi tiết ở PLAN.md mục 5.
 
 ## Hạ tầng
 

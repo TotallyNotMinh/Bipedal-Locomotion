@@ -162,3 +162,43 @@ def eval_arena(spec, kind, difficulty, tile=48.0):
     """One large tile of one type and difficulty (d may exceed 1: held-out terrain)."""
     tile = round(tile / spec.cell) * spec.cell
     return _assemble(spec, [kind], [float(difficulty)], tile)
+
+
+def arena_height(arena, x, y):
+    """Bilinear terrain height (m) at world (x, y); numpy, for offline statistics."""
+    h = arena.heights
+    ny, nx = h.shape
+    ax = np.clip(np.asarray(x) / arena.cell, 0., nx - 1.)
+    ay = np.clip(np.asarray(y) / arena.cell, 0., ny - 1.)
+    ix = np.minimum(ax.astype(np.int64), nx - 2)
+    iy = np.minimum(ay.astype(np.int64), ny - 2)
+    u, v = ax - ix, ay - iy
+    return ((1 - u) * (1 - v) * h[iy, ix] + u * (1 - v) * h[iy, ix + 1]
+            + (1 - u) * v * h[iy + 1, ix] + u * v * h[iy + 1, ix + 1])
+
+
+def scan_statistics(spec, points, samples=20000, seed=0, min_std=0.03):
+    """Approximate per-point mean / std of the height scan on the training arena.
+
+    Used to initialise the observation normaliser of new scan inputs when a flat-ground
+    checkpoint is warm-started on terrain (scripts/expand_obs_checkpoint.py). Without a
+    rollout we assume the pelvis keeps its nominal height above the ground under it, so
+    scan_i = h(pelvis) - h(pelvis + offset_i), with the pelvis uniform over the tiles of
+    every type (spec.types) and level (uniform), and a uniform heading. ``min_std`` covers
+    the pelvis-height motion the geometric estimate leaves out.
+    """
+    arena = training_arena(spec)
+    rng = np.random.default_rng(seed)
+    pts = np.asarray(points, np.float64).reshape(-1, 2)
+    probs = np.asarray([spec.types[t] for t in arena.type_names])
+    kind = rng.choice(len(arena.type_names), size=samples, p=probs / probs.sum())
+    level = rng.integers(0, len(arena.difficulties), size=samples)
+    centre = arena.centers[kind, level]
+    xy = centre + rng.uniform(-spec.tile / 2, spec.tile / 2, size=(samples, 2))
+    yaw = rng.uniform(-math.pi, math.pi, size=samples)
+    fwd = np.stack([np.cos(yaw), np.sin(yaw)], axis=1)
+    left = np.stack([-fwd[:, 1], fwd[:, 0]], axis=1)
+    px = xy[:, None, :] + pts[None, :, :1] * fwd[:, None] + pts[None, :, 1:] * left[:, None]
+    scan = arena_height(arena, xy[:, 0], xy[:, 1])[:, None] - arena_height(arena, px[..., 0], px[..., 1])
+    scan = np.clip(scan, -1., 1.)
+    return scan.mean(axis=0).astype(np.float32), np.maximum(scan.std(axis=0), min_std).astype(np.float32)

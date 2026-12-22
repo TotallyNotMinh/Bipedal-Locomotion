@@ -1,0 +1,59 @@
+{
+  "id": "T_terrain",
+  "profile": "periodic_v3",
+  "description": "Terrain study (docs/PLAN.md section 5): fine-tune M1 / M2 / M3 / M_oracle from the S3 checkpoint on terrain_v3 tiles (7 types x 10 levels, 8 m tiles, legged_gym game curriculum starting at levels 0-4). Walk-only commands 0.3-1.0 m/s, mostly forward with some turning; S3 reward weights; keeps the T_robust pushes and foot friction U(0.3, 1.2) with a mid-episode switch in half of the episodes. Evaluation (walk 0.6 m/s, one 48 m tile per case) also uses d = 4/3, harder than any training level.",
+  "mode_probabilities": {
+    "stand": 0.0,
+    "walk": 1.0,
+    "run": 0.0,
+    "hop": 0.0
+  },
+  "walk_speed_bins": [
+    [
+      0.3,
+      0.6
+    ],
+    [
+      0.6,
+      1.0
+    ]
+  ],
+  "walk_direction_probabilities": {
+    "forward": 1.0,
+    "backward": 0.0,
+    "lateral": 0.0
+  },
+  "walk_yaw_probability": 0.2,
+  "walk_yaw_max": 0.5,
+  "reset_noise": 0.5,
+  "lambda_style": 0.8,
+  "lambda_reg": 0.7,
+  "gait_overrides": {
+    "track_sigma_min": 0.15,
+    "track_sigma_gain": 0.25,
+    "flight_gain": 15.0,
+    "run_ds_cost": 2.0
+  },
+  "push": true,
+  "push_magnitude": [
+    0.1,
+    1.0
+  ],
+  "friction_range": [
+    0.3,
+    1.2
+  ],
+  "friction_switch_prob": 0.5,
+  "terrain": {
+    "levels": 10,
+    "curriculum": true,
+    "init_max_level": 4,
+    "tile": 8.0,
+    "slope_max_deg": 15.0,
+    "rough_min": 0.01,
+    "rough_max": 0.05,
+    "stair_min": 0.04,
+    "stair_max": 0.15,
+    "seed": 0
+  }
+}
