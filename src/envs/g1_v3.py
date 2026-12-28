@@ -151,6 +151,22 @@ class G1PeriodicV3(G1M1):
         cfg.push_config.enable = bool(stage.push)
         cfg.push_config.magnitude_range = list(stage.push_magnitude)
 
+        self._setup_model()
+
+        probs = stage.mode_probabilities
+        self._mode_logits = jnp.log(jnp.asarray([probs[n] for n in MODE_NAMES], jnp.float32) + 1e-12)
+        dirs = stage.walk_direction_probabilities
+        self._dir_logits = jnp.log(jnp.asarray([dirs['forward'], dirs['backward'], dirs['lateral']],
+                                               jnp.float32) + 1e-12)
+        self._walk_bins = jnp.asarray(stage.walk_speed_bins, jnp.float32)
+        with cfg.unlocked():
+            cfg.periodic_v3 = self._v3_record()
+
+    def _setup_model(self):
+        """Model-derived settings (E2 hip-roll range, joint/actuator ids, limits).
+
+        Separate so a subclass can swap in another MuJoCo model (terrain) and redo it."""
+        cfg = self._config
         m = self._mj_model
         # E2: right hip-roll range (Menagerie PR196), then refresh derived limits.
         jid = m.joint('right_hip_roll_joint').id
@@ -191,15 +207,6 @@ class G1PeriodicV3(G1M1):
         mujoco.mj_forward(m, d)
         self.nominal_height = float(d.xpos[self._pelvis_id][2])
         self.nominal_torso_pitch = float(np.arcsin(np.clip(-d.xmat[self._torso_id].reshape(3, 3)[2, 0], -1, 1)))
-
-        probs = stage.mode_probabilities
-        self._mode_logits = jnp.log(jnp.asarray([probs[n] for n in MODE_NAMES], jnp.float32) + 1e-12)
-        dirs = stage.walk_direction_probabilities
-        self._dir_logits = jnp.log(jnp.asarray([dirs['forward'], dirs['backward'], dirs['lateral']],
-                                               jnp.float32) + 1e-12)
-        self._walk_bins = jnp.asarray(stage.walk_speed_bins, jnp.float32)
-        with cfg.unlocked():
-            cfg.periodic_v3 = self._v3_record()
 
     def _v3_record(self):
         gait, stage = self.gait, self.stage
@@ -269,8 +276,9 @@ class G1PeriodicV3(G1M1):
         qpos = self._init_q
         rng, k1, k2, k3, k4, k5, k6, k7 = jax.random.split(rng, 8)
         dxy = jax.random.uniform(k1, (2,), minval=-0.5, maxval=0.5)
-        qpos = qpos.at[0:2].set(qpos[0:2] + dxy)
         yaw = jax.random.uniform(k2, (1,), minval=-3.14, maxval=3.14)
+        dxy, yaw, spawn_info = self._spawn_pose(k1, dxy, yaw)
+        qpos = qpos.at[0:2].set(qpos[0:2] + dxy)
         quat = mjx_math.axis_angle_to_quat(jnp.array([0., 0., 1.]), yaw)
         qpos = qpos.at[3:7].set(mjx_math.quat_mul(qpos[3:7], quat))
         joints = qpos[7:] * jax.random.uniform(k3, (29,), minval=1 - 0.5 * s, maxval=1 + 0.5 * s)
@@ -308,6 +316,7 @@ class G1PeriodicV3(G1M1):
             'v3_mode': mode, 'v3_command': command, 'v3_target': command, 'v3_timer': timer,
             'v3_key': jax.random.fold_in(k6, 1), 'v3_last_foot_vz': jnp.zeros(2),
             'v3_vel_filt': jnp.zeros(3), 'v3_lift': lift, 'v3_lift_air': jnp.float32(1e4),
+            **spawn_info,
         }
         metrics = {f'reward/{k}': jnp.zeros(()) for k in self._config.reward_config.scales.keys()}
         metrics['swing_peak'] = jnp.zeros(())
@@ -317,6 +326,11 @@ class G1PeriodicV3(G1M1):
         obs = {STATE: state_obs, PRIVILEGED: self._privileged(data, info, state_obs, contact)}
         reward, done = jnp.zeros(2)
         return mjx_env.State(data, obs, reward, done, metrics, info)
+
+    def _spawn_pose(self, key, dxy, yaw):
+        """Spawn offset (x, y), yaw and extra info for reset; flat ground keeps the draws."""
+        del key
+        return dxy, yaw, {}
 
     # ------------------------------------------------------------------ features
     def _foot_contact(self, data):

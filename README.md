@@ -28,6 +28,8 @@ Backward walking reaches ~1.0 m/s (trained to 0.6 m/s).
 
 Details of every reward term, each stage's settings, and every fix made along the way:
 **[docs/REWARD_AND_CURRICULUM.md](docs/REWARD_AND_CURRICULUM.md)**.
+Every configuration value, the PPO settings, the gate tests, the terrain fine-tune and the commands
+for each step of the pipeline: **[docs/CONFIG_AND_PIPELINE.md](docs/CONFIG_AND_PIPELINE.md)**.
 
 ---
 

@@ -187,8 +187,10 @@ def main():
     if restore is not None and (restore.parent.parent / 'm1_config.json').is_file():
         recorded = json.loads((restore.parent.parent / 'm1_config.json').read_text())
     if args.reward_profile == 'periodic_v3':
-        if args.terrain != 'flat' or args.stage_config is not None:
-            raise SystemExit('periodic_v3 is a flat-terrain profile without --stage-config')
+        if args.stage_config is not None:
+            raise SystemExit('periodic_v3 uses --v3-stage, not --stage-config')
+        if args.terrain == 'mixed' and args.eval_only:
+            raise SystemExit('Evaluate periodic_v3 on terrain with scripts/eval_v3_terrain.py')
         if args.v3_stage is None:
             stage_path = recorded.get('v3_stage_path')
             args.v3_stage = Path(stage_path) if stage_path and args.eval_only else V3_DEFAULT_STAGE
@@ -228,8 +230,19 @@ def main():
             raise SystemExit(f'Invalid --v3-stage: {exc}') from exc
         terrain_metadata['v3_stage'] = v3_stage.to_dict()
 
-        def make_env(command=None):
-            return G1PeriodicV3(v3_stage, fixed_command=command, fixed_mode=args.eval_mode)
+        if args.terrain == 'mixed':
+            # Existing repository terrain (configs/terrain.yaml, its own seed), not regenerated.
+            import yaml
+            from src.envs.g1_v3_terrain import G1PeriodicV3Terrain
+            terrain_config = yaml.safe_load(args.terrain_config.read_text())
+            terrain_metadata.update(difficulty=args.difficulty, config=terrain_config)
+
+            def make_env(command=None):
+                return G1PeriodicV3Terrain(v3_stage, terrain_config, args.difficulty,
+                                           fixed_command=command, fixed_mode=args.eval_mode)
+        else:
+            def make_env(command=None):
+                return G1PeriodicV3(v3_stage, fixed_command=command, fixed_mode=args.eval_mode)
     elif stage is not None:
         from src.envs.g1_campaign import make_campaign_env
         terrain_config = None
@@ -287,7 +300,7 @@ def main():
             'v3_stage_sha256': hashlib.sha256(args.v3_stage.read_bytes()).hexdigest()
                 if args.v3_stage is not None else None,
             'environment': env._config.to_dict(), 'foot_pair_friction': 1.0,
-            'actor_observation_dim': 103, 'action_dim': env.action_size,
+            'actor_observation_dim': int((env.observation_size['state'] if isinstance(env.observation_size, dict) else env.observation_size)[0]), 'action_dim': env.action_size,
             'playground_commit': '124a73fa3303f75a62f8fe04d329b829ed0ebdfb',
             'menagerie_commit': mjx_env.MENAGERIE_COMMIT_SHA,
             'warm_start': str(restore) if restore else None,

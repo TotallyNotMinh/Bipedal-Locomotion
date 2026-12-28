@@ -1,0 +1,345 @@
+<title>G1 Locomotion Training Report</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: single reading column (~72ch) with full-width data tables in scroll containers; sections follow the training order. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --fg: #1b2228; --muted: #5b6670; --line: #d9dee3;
+  --accent: #1f6f8b; --accent-soft: #e3eff4;
+  --pass: #1d7a46; --pass-bg: #e2f3e8; --fail: #b3362b; --fail-bg: #fbe6e3; --warn: #9a6a00; --warn-bg: #fbf0d6;
+  --bar-a: #9aa7b2; --bar-b: #1f6f8b;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8ec; --muted: #9aa6b0; --line: #2d363d;
+  --accent: #6cb8d4; --accent-soft: #1d3440;
+  --pass: #6fd197; --pass-bg: #173326; --fail: #f08a80; --fail-bg: #3a1e1b; --warn: #e6bb5c; --warn-bg: #3a2f14;
+  --bar-a: #56636d; --bar-b: #6cb8d4; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171b; --surface: #1a2126; --fg: #e3e8ec; --muted: #9aa6b0; --line: #2d363d;
+  --accent: #6cb8d4; --accent-soft: #1d3440;
+  --pass: #6fd197; --pass-bg: #173326; --fail: #f08a80; --fail-bg: #3a1e1b; --warn: #e6bb5c; --warn-bg: #3a2f14;
+  --bar-a: #56636d; --bar-b: #6cb8d4; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 980px; margin: 0 auto; padding-block: 40px 80px; display: grid; gap: 48px; }
+.prose { max-width: 72ch; }
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.1rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.45rem; font-weight: 600; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 1.1rem; font-weight: 600; margin-top: 8px; }
+p { margin: 0; }
+section { display: grid; gap: 16px; min-width: 0; }
+.eyebrow { font-family: var(--mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.lede { color: var(--muted); font-size: 1.05rem; max-width: 72ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 20px; font-family: var(--mono); font-size: 0.82rem; color: var(--muted); }
+code, .mono { font-family: var(--mono); font-size: 0.86em; }
+code { background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+.grid td { text-align: center; white-space: nowrap; font-size: 0.82rem; }
+.grid td:first-child, .grid th:first-child { text-align: left; font-weight: 600; }
+.p { background: var(--pass-bg); color: var(--pass); }
+.f { background: var(--fail-bg); color: var(--fail); }
+.w { background: var(--warn-bg); color: var(--warn); }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 2px; min-width: 0; }
+.stat .k { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.stat .v { font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat .s { font-size: 0.85rem; color: var(--muted); }
+.note { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; color: var(--muted); max-width: 72ch; }
+.chart { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; overflow-x: auto; }
+.chart svg { display: block; width: 100%; min-width: 520px; height: auto; }
+.legend { display: flex; gap: 18px; font-size: 0.85rem; color: var(--muted); margin-top: 6px; flex-wrap: wrap; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-right: 6px; }
+.timeline { display: grid; gap: 0; }
+.timeline .row { display: grid; grid-template-columns: 70px 1fr; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.timeline .row:last-child { border-bottom: 0; }
+.timeline .tag { font-family: var(--mono); font-weight: 500; color: var(--accent); }
+@media (max-width: 560px) { h1 { font-size: 1.6rem; } .timeline .row { grid-template-columns: 1fr; gap: 4px; } }
+</style>
+
+<main>
+<header style="display:grid;gap:12px">
+  <div class="eyebrow">Unitree G1 · 29 actuators · periodic_v3 rev. 3.13</div>
+  <h1>G1 Locomotion Training Report</h1>
+  <p class="lede">One MLP policy for the Unitree G1 humanoid, trained in four curriculum stages on flat ground (stand → walk in every direction → run → stand and hop on one leg), then fine-tuned on mixed terrain at difficulty 0.5. This report covers the setup, the reward, each stage, the terrain fine-tune and all test results.</p>
+  <div class="meta"><span>Report date 2026-12-23</span><span>MuJoCo MJX + Brax PPO</span><span>1 × RTX 5060 Ti 16 GB</span><span>Branch feature/g1-periodic-v3-curriculum</span></div>
+</header>
+
+<section>
+  <h2>Summary</h2>
+  <div class="summary">
+    <div class="stat"><span class="k">S1–S3 (flat)</span><span class="v">All passed</span><span class="s">stand, walk, omni-walk, turn, run</span></div>
+    <div class="stat"><span class="k">S4 final gate</span><span class="v">10 / 12</span><span class="s">two left-foot tests miss narrowly</span></div>
+    <div class="stat"><span class="k">Terrain fine-tune</span><span class="v">102.4 M steps</span><span class="s">20,480 envs, 5.1 h</span></div>
+    <div class="stat"><span class="k">Terrain tests passed</span><span class="v">19 / 55</span><span class="s">5 terrains × 11 tests</span></div>
+  </div>
+  <ul class="prose">
+    <li>On flat ground the policy stands, walks forward/backward/sideways, turns, runs at 2.0 m/s with a real flight phase (28 %), and hops on the right foot 18 cm high.</li>
+    <li>The left foot is weaker: one-leg stand has 2.8 % touch-downs (limit 2 %) and the left hop reaches 9.99 cm (limit 10 cm).</li>
+    <li>The terrain fine-tune made gentle slopes (1/6 → 5/6 core tests) and rolling hills (0/6 → 3/6) work. Rough terrain and the steep obstacle lane still fail, because the policy has no view of the ground ahead.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>1. Setup</h2>
+  <div class="tbl"><table>
+    <tbody>
+      <tr><th>Robot</th><td>Unitree G1 (MuJoCo Menagerie), 29 position-controlled actuators, control step 0.02 s</td></tr>
+      <tr><th>Simulator</th><td>MuJoCo Playground / MJX (JAX), thousands of robots in parallel on one GPU</td></tr>
+      <tr><th>Algorithm</th><td>Brax PPO, asymmetric actor–critic, discount γ = 0.97</td></tr>
+      <tr><th>Policy network</th><td>MLP 512 → 256 → 128, output 29 joint position targets</td></tr>
+      <tr><th>Actor input (106)</th><td>pelvis velocity, gyro, gravity direction, command (vx, vy, yaw rate), 29 joint angles, 29 joint velocities, last action, gait-clock phase per foot (cos/sin), 3 single-leg flags (lift left, lift right, single-leg hop)</td></tr>
+      <tr><th>Critic input (224)</th><td>actor input plus privileged simulator state (contacts, foot forces, torques …)</td></tr>
+      <tr><th>Training block</th><td>49,152,000 steps with 8,192 robots (~40 min), then the gate tests (~35 min)</td></tr>
+    </tbody>
+  </table></div>
+  <h3>How a stage is tested (the gate)</h3>
+  <p class="prose">Each test runs 100 episodes of 20 s with one fixed command. A stage passes only when all its tests and all earlier stages' tests pass:</p>
+  <ul class="prose">
+    <li><b>Survival</b> ≥ 90 % of episodes.</li>
+    <li><b>Velocity error</b> of the 1 s-averaged velocity ≤ max(0.08, 0.2 × |command|) m/s.</li>
+    <li><b>Run 2.0 m/s:</b> flight ≥ 10 % and double support ≤ 5 %, so a fast walk cannot pass.</li>
+    <li><b>Stand on one foot:</b> raised foot touching ≤ 2 % of the time.</li>
+    <li><b>Hop on one foot:</b> flight ≥ 25 %, raised foot touching ≤ 5 %, hop height ≥ 10 cm.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>2. Reward</h2>
+  <p class="prose">At every step the reward is a weighted sum of about 35 terms. A <b>gait clock</b> per foot tells the reward, for the current command, when each foot should be on the ground and how high it should swing. The clock is also part of the policy's input, so the policy always knows where it is in the step cycle.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Mode</th><th>Gait clock</th><th>Swing height target</th></tr></thead>
+    <tbody>
+      <tr><td>Stand</td><td>both feet always down</td><td>—</td></tr>
+      <tr><td>Walk 0.1–1.4 m/s</td><td>feet half a cycle apart, each foot down 62 → 55 %, 1.0 + 0.3·v Hz</td><td>8 cm (12 cm in S4)</td></tr>
+      <tr><td>Run 1.4–2.5 m/s</td><td>each foot down 40 → 33 %, real flight phase, 1.5 → 1.8 Hz</td><td>12 cm (14 cm in S4)</td></tr>
+      <tr><td>One-leg stand (S4)</td><td>support foot always down, raised foot always up</td><td>raised foot 18 cm</td></tr>
+      <tr><td>One-leg hop (S4)</td><td>hopping foot down 45 %, 1.0 Hz, raised foot always up</td><td>hop 15 cm, raised foot 18 cm</td></tr>
+    </tbody>
+  </table></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Group</th><th>Main terms (weight)</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Task</td><td><code>track_lin</code> +1.5, <code>track_yaw</code> +0.8, <code>alive</code> +0.5, <code>termination</code> −100</td><td>follow the command and do not fall</td></tr>
+      <tr><td>Body stability</td><td><code>lin_vel_z</code> −0.5, <code>ang_vel_xy</code> −0.15, <code>torso_tilt</code> −3</td><td>no bouncing, rocking or leaning</td></tr>
+      <tr><td>Gait</td><td><code>gait_clock</code> +1.0, <code>swing_height</code> +0.5, <code>flight</code> +0.3 × bundle</td><td>periodic, clean steps; real flight when running and hopping</td></tr>
+      <tr><td>Style</td><td>upright torso, pelvis height, arm swing opposite the legs (+); awkward joints, bad foot placement (−)</td><td>human-like posture</td></tr>
+      <tr><td>Landing</td><td><code>impact</code>, <code>touchdown_vel</code>, <code>landing_knee</code> (−)</td><td>soft landings</td></tr>
+      <tr><td>Smoothness</td><td><code>action_rate</code>, <code>dof_acc</code>, <code>torque</code>, <code>energy</code> (−)</td><td>smooth, efficient motion</td></tr>
+      <tr><td>Safety</td><td><code>dof_pos_limits</code> −1, <code>collision</code> −0.1</td><td>joint limits, no self-collision</td></tr>
+    </tbody>
+  </table></div>
+  <p class="prose">Three rules apply everywhere. Speed is judged on a 0.5 s average, so rocking the pelvis cannot fake speed. Gait and style bonuses drop to 50 % when the command is not tracked, so a frozen pose cannot collect them. Speed strictness is "looser" when a new skill is learned and "stricter" once it exists, to sharpen it.</p>
+  <h3>Single-leg and flight rules (S3–S4)</h3>
+  <ul class="prose">
+    <li>Flight bonus (×15) only while tracking the command; in one-leg modes only after the raised foot has been up for 0.7 s, so the robot cannot skip off the raised foot.</li>
+    <li>Raised foot touching: −12 per step and −80 per landing. Raised-foot height bonus grows linearly up to 18 cm.</li>
+    <li>Support foot leaving the floor during one-leg stand: −8, which stops small balancing hops.</li>
+    <li>A separate hop-height bonus (×10) for the hopping foot, linear up to 15 cm.</li>
+  </ul>
+  <h3>Why the reward changed</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Rev.</th><th>Change</th><th>Problem it fixed</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">3.1</td><td>Torso-tilt penalty; bonuses shrink when the command is ignored</td><td>Bowing forward; posture rewards earned while frozen</td></tr>
+      <tr><td class="mono">3.2</td><td>Speed judged on a 0.5 s average</td><td>Pelvis rocking faked forward speed</td></tr>
+      <tr><td class="mono">3.3–3.4</td><td>Flight bonus ×15, only while tracking; double-support penalty when running</td><td>"Running" was a fast walk with no flight</td></tr>
+      <tr><td class="mono">3.5–3.6</td><td>Two-foot hop must match the clock; single-support penalty</td><td>Stood still and collected the hop reward; skipped instead of hopping</td></tr>
+      <tr><td class="mono">3.7</td><td>One-leg stand and hop modes, 3 new inputs, higher steps (12 / 14 cm)</td><td>Robot could not know which foot to lift; stairs need higher feet</td></tr>
+      <tr><td class="mono">3.8–3.9</td><td>Linear raised-foot and swing-height bonuses; support-foot penalty</td><td>Foot never lifted; steps stuck at 8 cm; balancing micro-hops</td></tr>
+      <tr><td class="mono">3.10–3.11</td><td>Foot-spacing rule; per-landing penalty for the raised foot</td><td>Raised foot held sideways; brief landings between hops</td></tr>
+      <tr><td class="mono">3.12</td><td>Flight bonus needs the raised foot up 0.7 s</td><td>Robot pushed off the raised foot every hop</td></tr>
+      <tr><td class="mono">3.13</td><td>Hop-only height bonus; hop rhythm 1.5 → 1.0 Hz; stronger penalties</td><td>Clean hops but only 3–5 cm high</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Full details of every term and setting: <code>docs/REWARD_AND_CURRICULUM.md</code>.</p>
+</section>
+
+<section>
+  <h2>3. Curriculum on flat ground</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Stage</th><th>Skill</th><th>Command mix</th><th>Style / smooth weight</th><th class="num">Blocks</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td><b>S1</b></td><td>Stand, walk forward</td><td>40 % stand, 60 % walk</td><td>0.3 / 0.2</td><td class="num">8</td><td><span class="pill p">passed block 8</span></td></tr>
+      <tr><td><b>S2</b></td><td>Walk fwd / back / side, turn</td><td>20 % stand, 80 % walk</td><td>0.6 / 0.5</td><td class="num">16</td><td><span class="pill p">passed block 16</span></td></tr>
+      <tr><td><b>S3</b></td><td>Run 1.4–2.5 m/s</td><td>15 / 50 / 35 % run</td><td>0.8 / 0.7</td><td class="num">7</td><td><span class="pill p">passed block 7</span></td></tr>
+      <tr><td><b>S4</b></td><td>One-leg stand and hop, each foot</td><td>10 stand, 30 walk, 10 run, 20 one-leg stand, 30 one-leg hop</td><td>1.0 / 0.8</td><td class="num">25</td><td><span class="pill w">10 / 12 at block 25</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="prose">Style and smoothness weights rise stage by stage: a policy that starts with heavy style penalties learns to stand still, so movement comes first and polish later. In total about 56 blocks (~2.75 billion simulation steps) were trained on flat ground.</p>
+
+  <h3>What happened in each stage</h3>
+  <div class="timeline">
+    <div class="row"><span class="tag">S1</span><p>Stand passed from block 1. Walking failed for 7 blocks, then all three tests passed in block 8 (walk 0.5 m/s error 0.095, limit 0.10).</p></div>
+    <div class="row"><span class="tag">S2</span><p>Sideways walking and turning were the hard part. The test was changed to use the 1 s gait-averaged velocity (normal stride sway was counted as error). Block 16 passed all 7 tests with errors 0.013–0.066 m/s.</p></div>
+    <div class="row"><span class="tag">S3</span><p>Block 1 passed the speed test with a fast walk (flight 0.6 %). The run test got a gait requirement and the reward got the flight bundle (rev. 3.3–3.4). Block 7 passed all 8 tests: run 2.0 m/s with 18.7 % flight and 0.6 % double support.</p></div>
+    <div class="row"><span class="tag">S4</span><p>First designed as two-foot hopping; redesigned to one-leg stand and hop on each foot (rev. 3.7) with 3 new inputs added to the checkpoint at zero weight. Rev. 3.8–3.13 fixed each exploit in turn. From block 21 the right foot passes both tests; the left foot misses by a small margin.</p></div>
+  </div>
+
+  <h3>S4 final gate, block 25 (all 12 tests, flat ground)</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Test</th><th class="num">Survival</th><th class="num">1 s error (limit)</th><th>Gait</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>stand</td><td class="num">100 %</td><td class="num">0.017 (0.08)</td><td>—</td><td><span class="pill p">pass</span></td></tr>
+      <tr><td>walk 0.2</td><td class="num">100 %</td><td class="num">0.030 (0.08)</td><td>step 11.9 cm</td><td><span class="pill p">pass</span></td></tr>
+      <tr><td>walk 0.5</td><td class="num">100 %</td><td class="num">0.050 (0.10)</td><td>step 12.3 cm</td><td><span class="pill p">pass</span></td></tr>
+      <tr><td>walk 1.0</td><td class="num">100 %</td><td class="num">0.080 (0.20)</td><td>step 12.6 cm</td><td><span class="pill p">pass</span></td></tr>
+      <tr><td>backward 0.4</td><td class="num">100 %</td><td class="num">0.045 (0.08)</td><td>—</td><td><span class="pill p">pass</span></td></tr>
+      <tr><td>sideways 0.3</td><td class="num">99 %</td><td class="num">0.075 (0.08)</td><td>—</td><td><span class="pill p">pass</span></td></tr>
+      <tr><td>walk 0.3 + turn 0.5</td><td class="num">100 %</td><td class="num">0.038 (0.08)</td><td>—</td><td><span class="pill p">pass</span></td></tr>
+      <tr><td>run 2.0</td><td class="num">100 %</td><td class="num">0.209 (0.40)</td><td>flight 27.7 %, double support 0.5 %</td><td><span class="pill p">pass</span></td></tr>
+      <tr><td>stand on left foot</td><td class="num">100 %</td><td class="num">0.054 (0.08)</td><td>touch <b>2.8 %</b> (≤ 2 %)</td><td><span class="pill f">fail</span></td></tr>
+      <tr><td>stand on right foot</td><td class="num">100 %</td><td class="num">0.040 (0.08)</td><td>touch 1.4 %</td><td><span class="pill p">pass</span></td></tr>
+      <tr><td>hop on left foot</td><td class="num">100 %</td><td class="num">0.054 (0.08)</td><td>flight 28.9 %, height <b>9.99 cm</b> (≥ 10)</td><td><span class="pill f">fail</span></td></tr>
+      <tr><td>hop on right foot</td><td class="num">100 %</td><td class="num">0.062 (0.08)</td><td>flight 41.9 %, height 18.0 cm</td><td><span class="pill p">pass</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="prose">Extra check without training: backward walking reaches 0.79 m/s at 100 % survival for a 0.8 m/s command, and 0.95 m/s at 94 % for 1.0 m/s (trained only up to 0.6 m/s).</p>
+</section>
+
+<section>
+  <h2>4. Terrain fine-tune</h2>
+  <p class="prose">Starting from the S4 block 25 checkpoint, the same policy, reward and command mix were trained on the repository's existing terrain (<code>configs/terrain.yaml</code>, map seed 42, not rebuilt). The terrain is one 80 m map with five lanes, one per category. Each robot spawns on a random lane at a random position and heading; on the steep lane it starts low and faces uphill.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Terrain</th><th>At difficulty 0.5</th></tr></thead>
+    <tbody>
+      <tr><td>Flat</td><td>level floor</td></tr>
+      <tr><td>Gentle slopes</td><td>incline of about 6°</td></tr>
+      <tr><td>Rolling hills</td><td>waves about 24 cm high, 7 m long</td></tr>
+      <tr><td>Rough terrain</td><td>random bumps of about 6 cm every 8 cm</td></tr>
+      <tr><td>Steep slopes & obstacles</td><td>uphill about 13°, with blocks about 15 cm high every 1.5 m</td></tr>
+    </tbody>
+  </table></div>
+  <div class="tbl"><table>
+    <tbody>
+      <tr><th>Start checkpoint</th><td><code>periodic_v3_2_full_20261204/S4_block25</code></td></tr>
+      <tr><th>Robots in parallel</th><td>20,480 (largest that fits in 16 GB; 24,576 ran out of memory)</td></tr>
+      <tr><th>Steps</th><td>102,400,000 (~5,640 steps/s, 5.1 h, 2026-12-22 23:28 → 2026-12-23 04:37)</td></tr>
+      <tr><th>Training seed</th><td>1949594168 (random)</td></tr>
+      <tr><th>Code added</th><td><code>src/envs/g1_v3_terrain.py</code> (terrain adapter), <code>scripts/eval_v3_terrain.py</code>, <code>scripts/render_v3_terrain_videos.py</code></td></tr>
+    </tbody>
+  </table></div>
+  <p class="prose">During training the speed-tracking reward per step rose from about 0.5 to 1.17, and the fraction of episodes ending in a fall kept dropping.</p>
+</section>
+
+<section>
+  <h2>5. Terrain results</h2>
+  <h3>Before and after the fine-tune (6 core tests per terrain)</h3>
+  <p class="prose">Core tests: stand, walk 0.5, walk 1.0, backward 0.4, sideways 0.3, run 2.0. "Before" is the flat-trained S4 block 25 checkpoint.</p>
+  <div class="chart">
+    <svg viewBox="0 0 640 260" role="img" aria-label="Mean survival per terrain, before and after fine-tune">
+      <g font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--muted)">
+        <line x1="60" y1="20" x2="630" y2="20" stroke="var(--line)"/>
+        <line x1="60" y1="70" x2="630" y2="70" stroke="var(--line)"/>
+        <line x1="60" y1="120" x2="630" y2="120" stroke="var(--line)"/>
+        <line x1="60" y1="170" x2="630" y2="170" stroke="var(--line)"/>
+        <line x1="60" y1="220" x2="630" y2="220" stroke="var(--muted)"/>
+        <text x="52" y="24" text-anchor="end">100 %</text>
+        <text x="52" y="74" text-anchor="end">75 %</text>
+        <text x="52" y="124" text-anchor="end">50 %</text>
+        <text x="52" y="174" text-anchor="end">25 %</text>
+        <text x="52" y="224" text-anchor="end">0 %</text>
+      </g>
+      <!-- each group 114 wide starting at x=60; bars 36 wide; height = survival*200 -->
+      <g>
+        <rect x="80" y="20" width="36" height="200" fill="var(--bar-a)"/><rect x="118" y="20" width="36" height="200" fill="var(--bar-b)"/>
+        <rect x="194" y="61.4" width="36" height="158.6" fill="var(--bar-a)"/><rect x="232" y="26.4" width="36" height="193.6" fill="var(--bar-b)"/>
+        <rect x="308" y="90" width="36" height="130" fill="var(--bar-a)"/><rect x="346" y="31.4" width="36" height="188.6" fill="var(--bar-b)"/>
+        <rect x="422" y="219" width="36" height="1" fill="var(--bar-a)"/><rect x="460" y="218.4" width="36" height="1.6" fill="var(--bar-b)"/>
+        <rect x="536" y="217.4" width="36" height="2.6" fill="var(--bar-a)"/><rect x="574" y="168.4" width="36" height="51.6" fill="var(--bar-b)"/>
+      </g>
+      <g font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--fg)" text-anchor="middle">
+        <text x="98" y="14">100</text><text x="136" y="14">100</text>
+        <text x="212" y="55">79</text><text x="250" y="20">97</text>
+        <text x="326" y="84">65</text><text x="364" y="25">94</text>
+        <text x="440" y="212">0</text><text x="478" y="212">1</text>
+        <text x="554" y="211">1</text><text x="592" y="162">26</text>
+      </g>
+      <g font-family="IBM Plex Sans, sans-serif" font-size="12" fill="var(--muted)" text-anchor="middle">
+        <text x="117" y="242">Flat</text><text x="231" y="242">Gentle slopes</text><text x="345" y="242">Rolling hills</text>
+        <text x="459" y="242">Rough</text><text x="573" y="242">Steep + obstacles</text>
+      </g>
+    </svg>
+    <div class="legend"><span><span class="sw" style="background:var(--bar-a)"></span>Flat-trained (before)</span><span><span class="sw" style="background:var(--bar-b)"></span>Terrain fine-tuned (after)</span><span>Mean survival over the 6 core tests</span></div>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Terrain</th><th class="num">Tests passed before</th><th class="num">after</th><th class="num">Mean survival before</th><th class="num">after</th></tr></thead>
+    <tbody>
+      <tr><td>Flat</td><td class="num">6 / 6</td><td class="num">6 / 6</td><td class="num">100 %</td><td class="num">100 %</td></tr>
+      <tr><td>Gentle slopes</td><td class="num">1 / 6</td><td class="num"><b>5 / 6</b></td><td class="num">79 %</td><td class="num"><b>97 %</b></td></tr>
+      <tr><td>Rolling hills</td><td class="num">0 / 6</td><td class="num"><b>3 / 6</b></td><td class="num">65 %</td><td class="num"><b>94 %</b></td></tr>
+      <tr><td>Rough terrain</td><td class="num">0 / 6</td><td class="num">0 / 6</td><td class="num">0 %</td><td class="num">1 %</td></tr>
+      <tr><td>Steep slopes & obstacles</td><td class="num">0 / 6</td><td class="num">1 / 6</td><td class="num">1 %</td><td class="num">26 %</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Fine-tuned model, all 11 tests on every terrain</h3>
+  <p class="prose">Each cell: survival / 1 s velocity error in m/s. Green passes every gate rule.</p>
+  <div class="tbl"><table class="grid">
+    <thead><tr><th>Terrain</th><th>stand</th><th>walk 0.5</th><th>walk 1.0</th><th>back 0.4</th><th>side 0.3</th><th>turn</th><th>run 2.0</th><th>stand L</th><th>stand R</th><th>hop L</th><th>hop R</th><th>Passed</th></tr></thead>
+    <tbody>
+      <tr><td>Flat</td><td class="p">100 / 0.02</td><td class="p">100 / 0.05</td><td class="p">100 / 0.07</td><td class="p">100 / 0.07</td><td class="p">100 / 0.06</td><td class="p">100 / 0.04</td><td class="p">99 / 0.19</td><td class="f">99 / 0.07</td><td class="f">100 / 0.09</td><td class="f">100 / 0.06</td><td class="p">100 / 0.07</td><td><b>8 / 11</b></td></tr>
+      <tr><td>Gentle slopes</td><td class="p">100 / 0.02</td><td class="p">100 / 0.06</td><td class="p">100 / 0.07</td><td class="p">100 / 0.06</td><td class="p">100 / 0.06</td><td class="p">100 / 0.06</td><td class="f">81 / 0.22</td><td class="f">99 / 0.07</td><td class="f">100 / 0.12</td><td class="f">99 / 0.07</td><td class="f">99 / 0.12</td><td><b>6 / 11</b></td></tr>
+      <tr><td>Rolling hills</td><td class="p">99 / 0.05</td><td class="p">100 / 0.07</td><td class="p">100 / 0.08</td><td class="f">100 / 0.09</td><td class="f">100 / 0.09</td><td class="p">100 / 0.06</td><td class="f">67 / 0.25</td><td class="f">100 / 0.08</td><td class="f">84 / 0.27</td><td class="f">100 / 0.06</td><td class="f">98 / 0.12</td><td><b>4 / 11</b></td></tr>
+      <tr><td>Rough terrain</td><td class="f">0 / 1.25</td><td class="f">5 / 1.05</td><td class="f">0 / 1.24</td><td class="f">0 / 1.26</td><td class="f">0 / 1.31</td><td class="f">2 / 1.12</td><td class="f">0 / 1.40</td><td class="f">0 / 1.39</td><td class="f">0 / 1.36</td><td class="f">0 / 1.35</td><td class="f">0 / 1.33</td><td><b>0 / 11</b></td></tr>
+      <tr><td>Steep + obstacles</td><td class="p">98 / 0.04</td><td class="f">3 / 1.26</td><td class="f">0 / 1.41</td><td class="f">6 / 0.95</td><td class="f">48 / 0.40</td><td class="f">8 / 0.84</td><td class="f">0 / 1.49</td><td class="f">45 / 0.28</td><td class="f">10 / 0.69</td><td class="f">88 / 0.14</td><td class="f">64 / 0.32</td><td><b>1 / 11</b></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>One-leg tests on terrain</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Terrain</th><th class="num">Stand L touch</th><th class="num">Stand R touch</th><th class="num">Hop L height</th><th class="num">Hop R height</th></tr></thead>
+    <tbody>
+      <tr><td>Flat</td><td class="num">2.8 %</td><td class="num">2.5 %</td><td class="num">9.1 cm</td><td class="num">17.4 cm</td></tr>
+      <tr><td>Gentle slopes</td><td class="num">3.2 %</td><td class="num">4.3 %</td><td class="num">8.6 cm</td><td class="num">16.0 cm</td></tr>
+      <tr><td>Rolling hills</td><td class="num">3.3 %</td><td class="num">5.2 %</td><td class="num">7.8 cm</td><td class="num">16.3 cm</td></tr>
+      <tr><td>Steep + obstacles</td><td class="num">4.7 %</td><td class="num">7.1 %</td><td class="num">9.3 cm</td><td class="num">17.1 cm</td></tr>
+      <tr><td>Limit</td><td class="num">≤ 2 %</td><td class="num">≤ 2 %</td><td class="num">≥ 10 cm</td><td class="num">≥ 10 cm</td></tr>
+    </tbody>
+  </table></div>
+  <p class="prose">The right-foot hop stays 16–17 cm high everywhere, but on slopes and hills it drifts (error 0.12 m/s, limit 0.08). One-leg standing got slightly worse on flat ground after the fine-tune (right foot touch 1.4 % → 2.5 %).</p>
+</section>
+
+<section>
+  <h2>6. What the results mean</h2>
+  <ul class="prose">
+    <li><b>Slopes and hills are learned.</b> Before the fine-tune the robot slid while standing on a slope and fell on hills. After it, standing, walking and turning work on both at 99–100 % survival. Backward and sideways on hills miss the error limit by 0.01 m/s.</li>
+    <li><b>Running on uneven ground is not stable yet.</b> Run 2.0 survives 81 % on slopes and 67 % on hills.</li>
+    <li><b>Rough terrain and obstacles need sight.</b> The policy only feels its own body. It can adapt to a slope it is standing on, but it cannot see a 6 cm bump or a 15 cm block before stepping on it. Failures there are real falls: on rough ground the robot tips over within about 0.7 m; on the steep lane it hits the first block within about 1.1 m.</li>
+    <li><b>Left foot is still weaker than the right</b> in every one-leg test, on every terrain.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>7. Next steps</h2>
+  <ul class="prose">
+    <li><b>Add a height map</b> of the ground around the feet to the actor input (zero-weight expansion of the checkpoint, as was done for the S4 inputs). This is the standard way to handle obstacles and stairs.</li>
+    <li><b>Train rough terrain and the steep lane at a lower difficulty first</b> (for example 0.25), then raise it to 0.5.</li>
+    <li><b>Finish the left foot:</b> a few more S4 blocks biased toward left-foot practice, or relax the stand limit from 2 % to 3 %.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>8. Files</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>What</th><th>Where (in the project folder)</th></tr></thead>
+    <tbody>
+      <tr><td>Flat curriculum run, state and log</td><td><code>runs/periodic_v3_2_full_20261204/</code> (<code>state.json</code>, <code>curriculum.log</code>)</td></tr>
+      <tr><td>Final flat checkpoint (S4 block 25)</td><td><code>runs/periodic_v3_2_full_20261204/S4_block25/train/checkpoints/000049152000</code></td></tr>
+      <tr><td>Terrain fine-tuned checkpoint</td><td><code>runs/terrain_ft_d05_20261222/train/checkpoints/000102400000</code></td></tr>
+      <tr><td>Terrain test results</td><td><code>runs/terrain_ft_d05_20261222/eval_finetuned/</code>, <code>eval_baseline_S4b25/</code></td></tr>
+      <tr><td>Terrain videos</td><td><code>runs/terrain_ft_d05_20261222/videos/</code> (one per terrain, plus <code>all_terrains.mp4</code>)</td></tr>
+      <tr><td>Reward and curriculum details</td><td><code>docs/REWARD_AND_CURRICULUM.md</code></td></tr>
+    </tbody>
+  </table></div>
+</section>
+</main>

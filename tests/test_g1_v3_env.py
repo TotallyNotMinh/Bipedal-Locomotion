@@ -204,3 +204,22 @@ def test_v312_lift_air_counter_resets_on_lifted_foot_contact():
         counts.append(float(state.info['v3_lift_air']))
     assert min(counts) == 0. and counts[-1] < 20.
     assert float(e._lift_clean(state.info)) == 0.
+
+
+def test_v3_terrain_uses_existing_terrain_and_v3_contract():
+    import yaml
+    from src.envs.g1_v3_terrain import G1PeriodicV3Terrain
+    cfg = yaml.safe_load((ROOT / 'configs/terrain.yaml').read_text())
+    stage = V3Stage.from_dict(json.loads((ROOT / 'configs/stages/periodic_v3_S4.json').read_text()))
+    e = G1PeriodicV3Terrain(stage, cfg, 0.5)
+    states = jax.jit(jax.vmap(e.reset))(jax.random.split(jax.random.PRNGKey(0), 32))
+    assert states.obs['state'].shape == (32, 106)
+    lanes = np.asarray(states.info['terrain_id'])
+    assert lanes.min() >= 0 and lanes.max() < len(e.categories)
+    # Feet start on the actual heightfield of every lane, not on a flat floor.
+    soles = np.asarray(jax.vmap(e._sole_heights)(states.data)).min(axis=1)
+    np.testing.assert_allclose(soles, 0.001, atol=2e-3)
+    steep = G1PeriodicV3Terrain(stage, cfg, 0.5, fixed_command=(0.5, 0., 0.), eval_category='steep_slopes_obstacles')
+    s = jax.jit(steep.reset)(jax.random.PRNGKey(1))
+    assert int(s.info['terrain_id']) == steep.categories.index('steep_slopes_obstacles')
+    assert abs(float(s.data.qpos[0]) - 20.) < 0.6
