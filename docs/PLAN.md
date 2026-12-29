@@ -45,7 +45,7 @@ Lịch sử chỉ gồm các bước đã qua và được xoá khi bắt đầu
 - [ ] Smoke test cả 4 model; đo tốc độ và VRAM với 20.480 env terrain.
 
 **C. Train và eval, làm giống nhau cho từng model**
-- [ ] Train flat từ đầu: S1 → S2 → S3, tối đa 8 / 16 / 7 block, pass gate thì lên stage.
+- [ ] Train flat từ đầu: S1 → S2 → S3, chạy đủ 8 / 16 / 7 block (`--promote fixed`).
 - [ ] Eval checkpoint S3 trên terrain 0.25 khi chưa fine-tune (zero-shot).
 - [ ] Fine-tune từ checkpoint S3: `train_kaggle.py --terrain mixed --difficulty 0.25`,
       `--v3-stage configs/stages/periodic_v3_S3.json`.
@@ -67,7 +67,7 @@ $PYTHON -u scripts/train_kaggle.py $T --num-envs 20480 --steps 1638400 --terrain
 
 # 1. Flat S1 -> S3. Chạy lại đúng lệnh này để tiếp tục nếu bị ngắt.
 $PYTHON -u scripts/run_v3_curriculum.py --model M4 --run-dir runs/m4 --gamma 0.97 --seed 42 \
-  --last-stage S3 --stage-blocks 8 16 7 --s2-loose-blocks 5 --promote gate-or-cap
+  --last-stage S3 --stage-blocks 8 16 7 --s2-loose-blocks 5 --promote fixed
 CK=$($PYTHON -c "import json; print(json.load(open('runs/m4/state.json'))['checkpoint'])")
 
 # 2. Eval zero-shot; bước 4 dùng lại lệnh này với checkpoint đã fine-tune và --out khác
@@ -85,8 +85,8 @@ $PYTHON -u scripts/eval_v3_terrain.py --checkpoint runs/m4_terrain/train/checkpo
   $EVAL --out runs/m4_terrain/eval_finetuned
 ```
 
-`--promote gate-or-cap`: pass thì lên stage, hết block mà chưa pass vẫn lên và ghi vào `not_passed`.
-`--promote fixed`: luôn chạy đủ 8 / 16 / 7 block. **Cả nhóm phải dùng cùng một lựa chọn.**
+**Đã chốt `--promote fixed` cho cả 4 model:** luôn chạy đủ 8 / 16 / 7 block (31 block, 1.523.712.000 step) dù pass sớm
+hay không; gate chỉ để đo, stage không pass được ghi vào `not_passed` trong `state.json`.
 
 **D. Kết quả**
 - [ ] Render video, lập bảng so sánh, viết báo cáo.
@@ -108,7 +108,6 @@ $PYTHON -u scripts/eval_v3_terrain.py --checkpoint runs/m4_terrain/train/checkpo
 ## 7. Cần nhóm chốt trước khi train
 
 - Kích thước M2 (đề xuất 640-320-128, gần bằng M4).
-- Lên stage: `--promote gate-or-cap` hay `--promote fixed` (đề xuất `fixed`, để số step bằng nhau).
 - Số seed fine-tune terrain: 1 hay 3 (đề xuất 3, thêm khoảng 10 giờ mỗi model).
 
 ## 8. GPU và rủi ro

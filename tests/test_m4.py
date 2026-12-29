@@ -198,6 +198,26 @@ def test_fixed_budget_trains_every_block_even_when_gates_pass(monkeypatch, tmp_p
     assert stages(commands) == ['S1', 'S1', 'S2', 'S3', 'S3'] and state['not_passed'] == []
 
 
+def test_eval_jobs_runs_gate_tests_concurrently_with_the_same_results(monkeypatch, tmp_path):
+    import threading
+    import run_v3_curriculum as cur
+    both_running = threading.Barrier(2, timeout=5)  # breaks unless two tests overlap
+
+    def fake_call(cmd, **_):
+        out = Path(cmd[cmd.index('--output-dir') + 1])
+        if out.name in ('eval_stand', 'eval_fwd0p2'):
+            both_running.wait()
+        out.mkdir(parents=True)
+        (out / 'tracking.json').write_text(json.dumps(dict(
+            trials=100, survival_rate=1., mean_tracking_error_mps=0., per_trial=[dict(survived_steps=1000)])))
+        return 1 if out.name == 'eval_fwd0p5' else 0
+
+    monkeypatch.setattr(cur.subprocess, 'call', fake_call)
+    results = cur.evaluate(tmp_path, tmp_path, 'ckpt', 'stage.json', cur.CASES['S1'], jobs=2)
+    assert list(results) == ['stand', 'fwd0p2', 'fwd0p5']
+    assert [r['passed'] for r in results.values()] == [True, True, False]
+
+
 def test_s2_loose_only_changes_tracking_strictness():
     load = lambda n: json.loads((ROOT / f'configs/stages/periodic_v3_{n}.json').read_text())
     tight, loose = load('S2'), load('S2_loose')

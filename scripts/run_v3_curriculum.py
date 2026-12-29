@@ -21,6 +21,7 @@ named STOP in the run directory halts it after the current block.
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import math
 import os
@@ -93,43 +94,48 @@ def latest_checkpoint(train_dir):
     return cks[-1].resolve()
 
 
-def evaluate(run, block_dir, checkpoint, stage_file, cases):
-    results = {}
-    for name, vx, vy, yaw, mode in cases:
-        out = block_dir / f'eval_{name}'
-        cmd = [PY, '-u', str(ROOT / 'scripts/train_kaggle.py'), '--eval-only', '--require-gpu',
-               '--restore', str(checkpoint), '--v3-stage', str(stage_file),
-               '--eval-command', str(vx), str(vy), str(yaw), '--output-dir', str(out)]
-        if mode:
-            cmd += ['--eval-mode', mode]
-        with (block_dir / f'eval_{name}.log').open('w') as f:
-            code = subprocess.call(cmd, stdout=f, stderr=subprocess.STDOUT, cwd=ROOT)
-        if code:
-            results[name] = dict(error=f'exit {code}', passed=False)
-            continue
-        report = json.loads((out / 'tracking.json').read_text())
-        lengths = sorted(t['survived_steps'] for t in report['per_trial'])
-        survival, inst = report['survival_rate'], report['mean_tracking_error_mps']
-        # Gate v2 (2026-12-05, user-approved): error of the ~1 s gait-averaged velocity,
-        # so intra-stride sway of a human-like gait does not count as tracking error.
-        error = report.get('mean_avg1s_tracking_error_mps', inst)
-        limit = gate_threshold(vx, vy, yaw)
-        flight, double = report.get('flight_fraction'), report.get('double_support_fraction')
-        req = GAIT_REQ.get(name, {})
-        touch, apex = report.get('lift_touch_fraction'), report.get('mean_swing_apex_m')
-        gait_ok_ = gait_ok(req, flight, double, touch, apex)
-        results[name] = dict(survival=survival, error=error, inst_error=inst, error_limit=limit,
-                             flight=flight, double_support=double, lift_touch=touch, apex=apex,
-                             gait_ok=gait_ok_,
-                             median_steps=lengths[len(lengths) // 2],
-                             passed=report['trials'] == 100 and survival >= 0.9 and error <= limit and gait_ok_)
-        log(run, f'  eval {name}: survival={survival:.2f} median={results[name]["median_steps"]} '
-                 f'err1s={error:.3f} (<= {limit:.3f}) inst={inst:.3f} '
-                 f'flight={flight if flight is None else round(flight, 3)} '
-                 f'DS={double if double is None else round(double, 3)} '
-                 f'touch={touch if touch is None else round(touch, 3)} '
-                 f'apex={apex if apex is None else round(apex, 3)}{"" if gait_ok_ else " GAIT-FAIL"} passed={results[name]["passed"]}')
-    return results
+def evaluate_case(run, block_dir, checkpoint, stage_file, case):
+    name, vx, vy, yaw, mode = case
+    out = block_dir / f'eval_{name}'
+    cmd = [PY, '-u', str(ROOT / 'scripts/train_kaggle.py'), '--eval-only', '--require-gpu',
+           '--restore', str(checkpoint), '--v3-stage', str(stage_file),
+           '--eval-command', str(vx), str(vy), str(yaw), '--output-dir', str(out)]
+    if mode:
+        cmd += ['--eval-mode', mode]
+    with (block_dir / f'eval_{name}.log').open('w') as f:
+        code = subprocess.call(cmd, stdout=f, stderr=subprocess.STDOUT, cwd=ROOT)
+    if code:
+        return dict(error=f'exit {code}', passed=False)
+    report = json.loads((out / 'tracking.json').read_text())
+    lengths = sorted(t['survived_steps'] for t in report['per_trial'])
+    survival, inst = report['survival_rate'], report['mean_tracking_error_mps']
+    # Gate v2 (2026-12-05, user-approved): error of the ~1 s gait-averaged velocity,
+    # so intra-stride sway of a human-like gait does not count as tracking error.
+    error = report.get('mean_avg1s_tracking_error_mps', inst)
+    limit = gate_threshold(vx, vy, yaw)
+    flight, double = report.get('flight_fraction'), report.get('double_support_fraction')
+    req = GAIT_REQ.get(name, {})
+    touch, apex = report.get('lift_touch_fraction'), report.get('mean_swing_apex_m')
+    gait_ok_ = gait_ok(req, flight, double, touch, apex)
+    result = dict(survival=survival, error=error, inst_error=inst, error_limit=limit,
+                         flight=flight, double_support=double, lift_touch=touch, apex=apex,
+                         gait_ok=gait_ok_,
+                         median_steps=lengths[len(lengths) // 2],
+                         passed=report['trials'] == 100 and survival >= 0.9 and error <= limit and gait_ok_)
+    log(run, f'  eval {name}: survival={survival:.2f} median={result["median_steps"]} '
+             f'err1s={error:.3f} (<= {limit:.3f}) inst={inst:.3f} '
+             f'flight={flight if flight is None else round(flight, 3)} '
+             f'DS={double if double is None else round(double, 3)} '
+             f'touch={touch if touch is None else round(touch, 3)} '
+             f'apex={apex if apex is None else round(apex, 3)}{"" if gait_ok_ else " GAIT-FAIL"} passed={result["passed"]}')
+    return result
+
+
+def evaluate(run, block_dir, checkpoint, stage_file, cases, jobs=1):
+    """Gate tests of one checkpoint, ``jobs`` at a time (each is its own process with a fixed seed)."""
+    with ThreadPoolExecutor(jobs) as pool:
+        results = pool.map(lambda c: evaluate_case(run, block_dir, checkpoint, stage_file, c), cases)
+        return {case[0]: result for case, result in zip(cases, results)}
 
 
 def score(results):
@@ -201,6 +207,7 @@ def main():
     p.add_argument('--s2-loose-blocks', type=int, default=0,
                    help='Train the first N blocks of S2 with looser velocity tracking (the documented run used 5)')
     p.add_argument('--model', choices=['M1', 'M4'], default='M1')
+    p.add_argument('--eval-jobs', type=int, default=1, help='Gate tests run at the same time on the GPU')
     p.add_argument('--patience', type=int, default=3)
     p.add_argument('--gamma', type=float, default=0.99)
     p.add_argument('--num-envs', type=int, default=8192)
@@ -213,6 +220,8 @@ def main():
         p.error('--start-stage comes after --last-stage')
     if a.stage_blocks and (len(a.stage_blocks) != len(order) or min(a.stage_blocks) < 1):
         p.error(f'--stage-blocks needs one positive number for each of {order}')
+    if a.eval_jobs < 1:
+        p.error('--eval-jobs must be positive')
     run = a.run_dir.resolve()
     run.mkdir(parents=True, exist_ok=True)
     state_path = run / 'state.json'
@@ -250,7 +259,7 @@ def main():
             if checkpoint is None:
                 return 1
             block_dir = run / f'{stage}_block{state["block"]:02d}'
-        results = evaluate(run, block_dir, checkpoint, stage_file, cases)
+        results = evaluate(run, block_dir, checkpoint, stage_file, cases, a.eval_jobs)
         state['pending_eval'] = False
         new = score(results)
         state['history'].append(dict(stage=stage, block=state['block'], checkpoint=str(checkpoint),
