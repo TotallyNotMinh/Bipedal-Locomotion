@@ -44,17 +44,18 @@ def main():
     import jax
     import jax.numpy as jnp
     import numpy as np
-    from brax.training.agents.ppo import checkpoint
     from src.envs import periodic_v3_reward as v3
     from src.envs.g1_v3 import G1PeriodicV3, V3Stage
+    from src.envs.m4_network import checkpoint_history, load_policy
 
     stage = V3Stage.from_dict(json.loads(a.stage.read_text()))
-    policy = checkpoint.load_policy(str(a.checkpoint.resolve()), deterministic=True)
+    policy = load_policy(a.checkpoint.resolve())
+    history = checkpoint_history(a.checkpoint.resolve())
     report = dict(checkpoint=str(a.checkpoint.resolve()), stage=str(a.stage), cases={})
 
     for name in a.cases:
         cmd, mode = CASES[name]
-        env = G1PeriodicV3(stage, fixed_command=cmd, fixed_mode=mode)
+        env = G1PeriodicV3(stage, fixed_command=cmd, fixed_mode=mode, history=history)
         ix = env._ix
 
         def rollout(key):

@@ -12,6 +12,8 @@ the reference task, all recorded in the env config under ``periodic_v3``:
   obs[9:12] is the command and obs[99:103] = [cos phiL, cos phiR, sin phiL, sin phiR].
 * v3.7: obs[103:106] = [lift left, lift right, single-leg hop] for the single-leg
   stand / hop modes (the actor would otherwise not know which foot to hold up).
+* ``history`` > 0 appends that many past (observation, action) pairs to the actor
+  observation, oldest first and zero before the episode start. The critic never sees them.
 """
 
 from dataclasses import asdict, dataclass, field, replace
@@ -33,6 +35,7 @@ from src.envs import periodic_v3_reward as v3
 RIGHT_HIP_ROLL_RANGE = (-2.9671, 0.5236)
 PRIVILEGED = 'privileged_state'
 STATE_DIM = 106
+ACTION_DIM = 29
 PRIVILEGED_DIM = 224
 MODE_NAMES = ('stand', 'walk', 'run', 'hop', 'stand1', 'hop1')
 # fixed_mode values for evaluation; single-leg names give the SUPPORT foot.
@@ -130,7 +133,8 @@ class V3Stage:
 
 
 class G1PeriodicV3(G1M1):
-    def __init__(self, stage=V3Stage(), fixed_command=None, fixed_mode=None, gait=v3.DEFAULT_GAIT):
+    def __init__(self, stage=V3Stage(), fixed_command=None, fixed_mode=None, gait=v3.DEFAULT_GAIT, history=0):
+        self.history = int(history)
         if not isinstance(stage, V3Stage):
             stage = V3Stage.from_dict(stage)
         self.stage = stage
@@ -318,12 +322,15 @@ class G1PeriodicV3(G1M1):
             'v3_vel_filt': jnp.zeros(3), 'v3_lift': lift, 'v3_lift_air': jnp.float32(1e4),
             **spawn_info,
         }
+        if self.history:
+            info['v3_history'] = jnp.zeros((self.history, STATE_DIM + ACTION_DIM))
         metrics = {f'reward/{k}': jnp.zeros(()) for k in self._config.reward_config.scales.keys()}
         metrics['swing_peak'] = jnp.zeros(())
         metrics.update(self._v3_metrics(data, info, jnp.zeros(())))
         contact = self._foot_contact(data)
         state_obs = self._write_obs(self._get_obs(data, info, contact)[STATE], info)
-        obs = {STATE: state_obs, PRIVILEGED: self._privileged(data, info, state_obs, contact)}
+        obs = {STATE: self._with_history(state_obs, info),
+               PRIVILEGED: self._privileged(data, info, state_obs, contact)}
         reward, done = jnp.zeros(2)
         return mjx_env.State(data, obs, reward, done, metrics, info)
 
@@ -379,6 +386,9 @@ class G1PeriodicV3(G1M1):
         obs = obs.at[99:103].set(jnp.concatenate([jnp.cos(phase), jnp.sin(phase)]))
         hop1 = (info['v3_mode'] == v3.MODE_HOP1).astype(jnp.float32)
         return jnp.concatenate([obs, info['v3_lift'], hop1[None]])
+
+    def _with_history(self, obs, info):
+        return jnp.concatenate([obs, info['v3_history'].ravel()]) if self.history else obs
 
     def _lift_clean(self, info):
         """1 once the lifted foot has been off the floor for lift_clean_s (v3.12)."""
@@ -495,4 +505,7 @@ class G1PeriodicV3(G1M1):
         obs = self._write_obs(nxt.obs[STATE], info)
         obs = jnp.where(jnp.isfinite(obs).all(), obs, 0.)
         priv = self._privileged(nxt.data, info, obs, self._foot_contact(nxt.data))
-        return nxt.replace(obs={STATE: obs, PRIVILEGED: priv}, info=info, metrics=metrics)
+        if self.history:
+            pair = jnp.concatenate([state.obs[STATE][:STATE_DIM], action])
+            info['v3_history'] = jnp.concatenate([info['v3_history'][1:], pair[None]])
+        return nxt.replace(obs={STATE: self._with_history(obs, info), PRIVILEGED: priv}, info=info, metrics=metrics)

@@ -70,6 +70,7 @@ def main():
     from brax.training.agents.ppo import checkpoint, networks as ppo_networks
     from PIL import Image, ImageDraw, ImageFont
     from src.envs.g1_v3 import G1PeriodicV3, V3Stage
+    from src.envs.m4_network import checkpoint_history, network_factory
 
     blocks = {}
     for d in sorted(a.run_dir.resolve().iterdir()):
@@ -84,7 +85,8 @@ def main():
 
     first = next(iter(blocks.values()))[0][1]
     config = checkpoint.load_config(first)
-    network = checkpoint._get_ppo_network(config, ppo_networks.make_ppo_networks)
+    network = checkpoint._get_ppo_network(config, network_factory(config))
+    history = checkpoint_history(first)
     make_policy = ppo_networks.make_inference_fn(network)
     # Older checkpoints (e.g. S1-S3, pre-v3.7: state 103 / privileged 221) see a prefix of the
     # current observation: v3.7 only appended single-leg flags, which are 0 outside those modes.
@@ -103,7 +105,7 @@ def main():
         key = (stage_id, name)
         if key not in rollouts:
             stage = V3Stage.from_dict(json.loads((ROOT / f'configs/stages/periodic_v3_{stage_id}.json').read_text()))
-            env = G1PeriodicV3(stage, fixed_command=cmd, fixed_mode=mode)
+            env = G1PeriodicV3(stage, fixed_command=cmd, fixed_mode=mode, history=history)
             steps = int(round(a.seconds / env.dt))
 
             def rollout(params, rng):

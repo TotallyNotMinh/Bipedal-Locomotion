@@ -13,6 +13,11 @@ Gate v2 (since 2026-12-05) uses the error of the ~1 s gait-averaged velocity
 
 State is kept in <run>/state.json so the supervisor can be restarted; a file
 named STOP in the run directory halts it after the current block.
+
+``--promote`` decides what happens at the end of a stage's block budget:
+  gate         stop unless the gate passed (default, with --patience);
+  gate-or-cap  promote on a pass, or at the block cap (recorded in not_passed);
+  fixed        always train exactly the cap, so every model gets the same steps.
 """
 
 import argparse
@@ -141,6 +146,17 @@ def improved(new, best):
     return new[0] > best[0] or new[1] > best[1] + 0.02 or new[2] > best[2] + 0.01
 
 
+def next_action(promote, passed, stale, block, patience, cap):
+    """What to do after a block's gate tests: 'advance', 'train' or 'stop'."""
+    if promote == 'fixed':
+        return 'advance' if block >= cap else 'train'
+    if passed:
+        return 'advance'
+    if promote == 'gate-or-cap':
+        return 'advance' if block >= cap else 'train'
+    return 'stop' if stale >= patience or block >= cap else 'train'
+
+
 def train_block(run, a, state, stage, stage_file):
     """Trains the next block; returns its final checkpoint, or None on failure."""
     state['block'] += 1
@@ -155,6 +171,8 @@ def train_block(run, a, state, stage, stage_file):
            '--num-envs', str(a.num_envs), '--num-minibatches', str(a.num_minibatches),
            '--checkpoints', '10', '--seed', str(a.seed + state['block']), '--gamma', str(a.gamma),
            '--log-training-metrics', '--steps', str(a.block_steps), '--output-dir', str(block_dir / 'train')]
+    if a.model != 'M1':
+        cmd += ['--model', a.model]
     if state['checkpoint']:
         cmd += ['--restore', state['checkpoint']]
     log(run, f'{stage} block {state["block"]}: training {a.block_steps:,} steps from {state["checkpoint"]}')
@@ -177,6 +195,12 @@ def main():
     p.add_argument('--init-checkpoint', type=Path, help='Optional warm start for the first block')
     p.add_argument('--block-steps', type=int, default=49_152_000)
     p.add_argument('--max-blocks', type=int, default=6, help='Per stage')
+    p.add_argument('--stage-blocks', type=int, nargs='+', help='Block cap per stage from S1, instead of --max-blocks')
+    p.add_argument('--promote', choices=['gate', 'gate-or-cap', 'fixed'], default='gate')
+    p.add_argument('--last-stage', choices=ORDER, default=ORDER[-1])
+    p.add_argument('--s2-loose-blocks', type=int, default=0,
+                   help='Train the first N blocks of S2 with looser velocity tracking (the documented run used 5)')
+    p.add_argument('--model', choices=['M1', 'M4'], default='M1')
     p.add_argument('--patience', type=int, default=3)
     p.add_argument('--gamma', type=float, default=0.99)
     p.add_argument('--num-envs', type=int, default=8192)
@@ -184,6 +208,11 @@ def main():
     p.add_argument('--start-stage', choices=ORDER, default='S1')
     p.add_argument('--seed', type=int, default=42)
     a = p.parse_args()
+    order = ORDER[:ORDER.index(a.last_stage) + 1]
+    if a.start_stage not in order:
+        p.error('--start-stage comes after --last-stage')
+    if a.stage_blocks and (len(a.stage_blocks) != len(order) or min(a.stage_blocks) < 1):
+        p.error(f'--stage-blocks needs one positive number for each of {order}')
     run = a.run_dir.resolve()
     run.mkdir(parents=True, exist_ok=True)
     state_path = run / 'state.json'
@@ -196,12 +225,16 @@ def main():
                          'run_dir': str(run), 'init_checkpoint': str(a.init_checkpoint) if a.init_checkpoint else None})
         save_state(run, state)
 
+    state.setdefault('not_passed', [])
     while state['stage'] != 'DONE':
         if (run / 'STOP').exists():
             log(run, 'STOP file found; halting.')
             return 0
         stage = state['stage']
-        stage_file = ROOT / f'configs/stages/periodic_v3_{stage}.json'
+        cap = a.stage_blocks[order.index(stage)] if a.stage_blocks else a.max_blocks
+        block = state['block'] + (not state.get('pending_eval'))
+        loose = '_loose' if stage == 'S2' and block <= a.s2_loose_blocks else ''
+        stage_file = ROOT / f'configs/stages/periodic_v3_{stage}{loose}.json'
         cases = [c for s in ORDER[:ORDER.index(stage) + 1] for c in CASES[s]]
         if state.get('pending_eval'):
             # Interrupted after training (e.g. power loss during evals): evaluate
@@ -227,18 +260,22 @@ def main():
             state['best'], state['stale'] = list(new), 0
         else:
             state['stale'] += 1
-        if all_passed:
-            log(run, f'{stage} PASSED at block {state["block"]}; checkpoint {checkpoint}')
-            nxt = ORDER.index(stage) + 1
-            state.update(stage=ORDER[nxt] if nxt < len(ORDER) else 'DONE', block=0, best=None, stale=0)
-        elif state['stale'] >= a.patience or state['block'] >= a.max_blocks:
+        action = next_action(a.promote, all_passed, state['stale'], state['block'], a.patience, cap)
+        if action == 'advance':
+            log(run, f'{stage} {"PASSED" if all_passed else "NOT PASSED, moving on"} at block {state["block"]}; '
+                     f'checkpoint {checkpoint}')
+            if not all_passed:
+                state['not_passed'].append(stage)
+            nxt = order.index(stage) + 1
+            state.update(stage=order[nxt] if nxt < len(order) else 'DONE', block=0, best=None, stale=0)
+        elif action == 'stop':
             reason = 'no improvement' if state['stale'] >= a.patience else 'block cap'
             log(run, f'{stage} stopped without passing ({reason}); needs diagnosis.')
             state['stopped'] = dict(stage=stage, reason=reason)
             save_state(run, state)
             return 2
         save_state(run, state)
-    log(run, 'Curriculum DONE: all stages passed.')
+    log(run, f'Curriculum DONE; stages not passed: {state["not_passed"] or "none"}.')
     return 0
 
 

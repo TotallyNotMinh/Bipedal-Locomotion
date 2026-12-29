@@ -51,16 +51,17 @@ def main():
     import jax
     import numpy as np
     import yaml
-    from brax.training.agents.ppo import checkpoint
     from src.envs.g1_m1 import EPISODE_LENGTH, evaluate_trial
     from src.envs.g1_v3 import V3Stage
     from src.envs.g1_v3_terrain import G1PeriodicV3Terrain
+    from src.envs.m4_network import checkpoint_history, load_policy
     from run_v3_curriculum import GAIT_REQ, gait_ok, gate_threshold
 
     terrain_config = yaml.safe_load(a.terrain_config.read_text())
     stage = V3Stage.from_dict(json.loads(a.stage.read_text()))
     categories = a.categories or list(terrain_config['terrain']['stages'])
-    policy = checkpoint.load_policy(str(a.checkpoint.resolve()), deterministic=True)
+    policy = load_policy(a.checkpoint.resolve())
+    history = checkpoint_history(a.checkpoint.resolve())
     a.out.mkdir(parents=True, exist_ok=True)
     results_path = a.out / 'results.json'
     results = json.loads(results_path.read_text()) if results_path.exists() else {}
@@ -76,7 +77,7 @@ def main():
                 pass  # backward on the steep lane walks downhill; kept as a test
             t0 = time.time()
             env = G1PeriodicV3Terrain(stage, terrain_config, a.difficulty, fixed_command=cmd,
-                                      fixed_mode=mode, eval_category=category)
+                                      fixed_mode=mode, eval_category=category, history=history)
             window = int(round(1.0 / env.dt))
             fn = jax.jit(jax.vmap(lambda k: evaluate_trial(env, policy, k, EPISODE_LENGTH, window_steps=window)))
             outs = [jax.device_get(fn(keys[i:i + a.batch])) for i in range(0, a.trials, a.batch)]

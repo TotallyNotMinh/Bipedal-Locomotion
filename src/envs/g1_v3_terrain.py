@@ -28,7 +28,7 @@ from src.envs import periodic_v3_reward as v3
 
 class G1PeriodicV3Terrain(G1PeriodicV3):
     def __init__(self, stage, terrain_config, difficulty, fixed_command=None, fixed_mode=None,
-                 eval_category=None, eval_spawn_x=20.0, gait=v3.DEFAULT_GAIT):
+                 eval_category=None, eval_spawn_x=20.0, gait=v3.DEFAULT_GAIT, history=0):
         # Existing terrain, unchanged: same config, same seed, same lanes.
         self.terrain = G1TerrainM1(terrain_config, difficulty)
         self.categories = self.terrain.categories
@@ -37,7 +37,7 @@ class G1PeriodicV3Terrain(G1PeriodicV3):
         self.eval_spawn_x = float(eval_spawn_x)
         if not isinstance(stage, V3Stage):
             stage = V3Stage.from_dict(stage)
-        super().__init__(stage, fixed_command=fixed_command, fixed_mode=fixed_mode, gait=gait)
+        super().__init__(stage, fixed_command=fixed_command, fixed_mode=fixed_mode, gait=gait, history=history)
         # Swap in the terrain model (heightfield floor + shin/torso strike sensors) and
         # redo the model-derived setup, exactly as G1TerrainM1 does for M1.
         self._model_assets = self.terrain._model_assets

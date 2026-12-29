@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train and evaluate Unitree G1 M1 with Brax PPO."""
+"""Train and evaluate Unitree G1 policies (M1 MLP, M4 history encoder) with Brax PPO."""
 
 import argparse
 import functools
@@ -49,7 +49,9 @@ def m1_network_factory(spec=None):
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--model', choices=['M1'], default='M1')
+    p.add_argument('--model', choices=['M1', 'M4'], default='M1',
+                   help='M4: history-encoder actor (periodic_v3 only; 512-256-128 and privileged critic by default). '
+                        'Evaluation reads the model from the checkpoint')
     mode = p.add_mutually_exclusive_group()
     mode.add_argument('--smoke', action='store_true', help='Two real PPO updates and short checkpoint evaluation')
     mode.add_argument('--eval-only', action='store_true', help='Run fixed-command evaluation on --restore')
@@ -105,6 +107,12 @@ def parse_args():
         p.error('--v3-stage requires --reward-profile periodic_v3')
     if a.v3_stage is not None:
         a.reward_profile = 'periodic_v3'
+    if a.model == 'M4' and not a.eval_only:
+        if a.reward_profile != 'periodic_v3':
+            p.error('--model M4 requires --v3-stage or --reward-profile periodic_v3')
+        a.policy_hidden = a.policy_hidden or [512, 256, 128]
+        a.value_hidden = a.value_hidden or [512, 256, 128]
+        a.privileged_critic = True
     if a.privileged_critic and a.reward_profile != 'periodic_v3':
         p.error('--privileged-critic requires periodic_v3')
     if a.eval_mode and not a.eval_only:
@@ -205,10 +213,11 @@ def main():
 
     import jax
     import numpy as np
-    from brax.training.agents.ppo import checkpoint, losses, train
+    from brax.training.agents.ppo import losses, train
     from mujoco_playground._src import mjx_env
     from src.envs.g1_m1 import (EPISODE_LENGTH, FALL_ERROR_MPS, G1M1, evaluate_trial,
                                 training_wrapper, with_timeout_targets)
+    from src.envs.m4_network import ENCODER_SIZES, HISTORY, checkpoint_history, load_policy, make_m4_networks
 
     logging.basicConfig(level=logging.INFO)
     devices = jax.local_devices()
@@ -217,6 +226,14 @@ def main():
         raise SystemExit('No GPU visible to JAX')
     if len(devices) < args.devices:
         raise SystemExit(f'Requested {args.devices} devices, found {len(devices)}')
+    restored_history = checkpoint_history(restore) if restore else 0
+    history = restored_history if args.eval_only else HISTORY if args.model == 'M4' else 0
+    if restore and history != restored_history:
+        raise SystemExit(f'--model {args.model} cannot continue from a checkpoint of a different model: {restore}')
+    factory = m1_network_factory(network)
+    if history and not args.eval_only:
+        network['encoder_sizes'] = ENCODER_SIZES
+        factory = functools.partial(make_m4_networks, **network)
     mjx_env.ensure_menagerie_exists()
     terrain_metadata = {'mode': args.terrain}
     categories = [None]
@@ -239,10 +256,10 @@ def main():
 
             def make_env(command=None):
                 return G1PeriodicV3Terrain(v3_stage, terrain_config, args.difficulty,
-                                           fixed_command=command, fixed_mode=args.eval_mode)
+                                           fixed_command=command, fixed_mode=args.eval_mode, history=history)
         else:
             def make_env(command=None):
-                return G1PeriodicV3(v3_stage, fixed_command=command, fixed_mode=args.eval_mode)
+                return G1PeriodicV3(v3_stage, fixed_command=command, fixed_mode=args.eval_mode, history=history)
     elif stage is not None:
         from src.envs.g1_campaign import make_campaign_env
         terrain_config = None
@@ -294,7 +311,7 @@ def main():
                    max_devices_per_host=args.devices, log_training_metrics=args.log_training_metrics)
         run.mkdir(parents=True, exist_ok=True)
         write_json(run / 'm1_config.json', {
-            'model': 'M1' if network == NETWORK else 'M1-capability', 'smoke': args.smoke, 'ppo': ppo,
+            'model': 'M4' if history else 'M1' if network == NETWORK else 'M1-capability', 'smoke': args.smoke, 'ppo': ppo,
             'network': network, 'policy_output_dim': 2 * env.action_size,
             'v3_stage_path': str(args.v3_stage.resolve()) if args.v3_stage is not None else None,
             'v3_stage_sha256': hashlib.sha256(args.v3_stage.read_bytes()).hexdigest()
@@ -327,7 +344,7 @@ def main():
         save_dir = run / 'checkpoints'
         # Scope the adapter to this invocation; no site-packages edits.
         with patch.object(losses, 'compute_ppo_loss', with_timeout_targets(losses.compute_ppo_loss)):
-            train.train(env, **ppo, network_factory=m1_network_factory(network),
+            train.train(env, **ppo, network_factory=factory,
                         wrap_env_fn=training_wrapper, progress_fn=progress,
                         save_checkpoint_path=str(save_dir), restore_checkpoint_path=str(restore) if restore else None)
         restore = save_dir / f'{steps:012d}'
@@ -337,7 +354,7 @@ def main():
         if not args.smoke:
             return
 
-    policy = checkpoint.load_policy(str(restore), deterministic=True)
+    policy = load_policy(restore)
     horizon, trials = (8, 2) if args.smoke else (EPISODE_LENGTH, 100)
     command = tuple(args.eval_command or (0.5, 0.0, 0.0))
     selected = [args.eval_category] if args.eval_category else categories

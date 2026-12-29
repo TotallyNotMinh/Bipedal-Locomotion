@@ -1,0 +1,38 @@
+{
+  "id": "S2",
+  "profile": "periodic_v3",
+  "description": "S2 with the loose tracking sigma of S1, for the first S2 blocks (docs/CONFIG_AND_PIPELINE.md 5.2). Only gait_overrides differs from S2.",
+  "mode_probabilities": {
+    "stand": 0.2,
+    "walk": 0.8,
+    "run": 0.0,
+    "hop": 0.0
+  },
+  "walk_speed_bins": [
+    [
+      0.1,
+      0.4
+    ],
+    [
+      0.4,
+      0.8
+    ],
+    [
+      0.8,
+      1.4
+    ]
+  ],
+  "walk_direction_probabilities": {
+    "forward": 0.4,
+    "backward": 0.3,
+    "lateral": 0.3
+  },
+  "walk_yaw_probability": 0.5,
+  "reset_noise": 0.3,
+  "lambda_style": 0.6,
+  "lambda_reg": 0.5,
+  "gait_overrides": {
+    "track_sigma_min": 0.25,
+    "track_sigma_gain": 0.2
+  }
+}

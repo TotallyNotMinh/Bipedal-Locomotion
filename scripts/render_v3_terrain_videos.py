@@ -42,15 +42,16 @@ def main():
     import mujoco
     import numpy as np
     import yaml
-    from brax.training.agents.ppo import checkpoint
     from PIL import Image, ImageDraw, ImageFont
     from src.envs.g1_v3 import V3Stage
     from src.envs.g1_v3_terrain import G1PeriodicV3Terrain
+    from src.envs.m4_network import checkpoint_history, load_policy
 
     terrain_config = yaml.safe_load(a.terrain_config.read_text())
     stage = V3Stage.from_dict(json.loads(a.stage.read_text()))
     categories = a.categories or list(terrain_config['terrain']['stages'])
-    policy = checkpoint.load_policy(str(a.checkpoint.resolve()), deterministic=True)
+    policy = load_policy(a.checkpoint.resolve())
+    history = checkpoint_history(a.checkpoint.resolve())
     a.out_dir.mkdir(parents=True, exist_ok=True)
     try:
         font = ImageFont.truetype('/usr/share/fonts/truetype/lato/Lato-Medium.ttf', 18)
@@ -64,7 +65,7 @@ def main():
         for name in a.cases:
             cmd, mode, label = CASES[name]
             env = G1PeriodicV3Terrain(stage, terrain_config, a.difficulty, fixed_command=cmd,
-                                      fixed_mode=mode, eval_category=category)
+                                      fixed_mode=mode, eval_category=category, history=history)
             steps = int(round(a.seconds / env.dt))
 
             def rollout(rng, env=env, steps=steps):

@@ -14,6 +14,11 @@ and every stage must keep passing all earlier stages' tests.
 
 ---
 
+**Current plan:** [docs/PLAN.md](docs/PLAN.md) (compare 4 models, stages S1–S3, terrain difficulty 0.25; S4 dropped).
+The status below is the earlier single-model run.
+
+---
+
 ## Current status
 
 | Stage | Skill | Status | Highlights |
@@ -40,6 +45,7 @@ for each step of the pipeline: **[docs/CONFIG_AND_PIPELINE.md](docs/CONFIG_AND_P
 ├── src/envs/
 │   ├── g1_v3.py                 # G1 environment for periodic_v3: commands, modes, gait clock, observations
 │   ├── periodic_v3_reward.py    # The reward (all terms, GaitConfig, gait schedule) — pure JAX
+│   ├── m4_network.py            # M4 actor (history encoder), checkpoint loader for every model
 │   ├── g1_m1.py                 # Base G1 env (M1 baseline), evaluation rollout (evaluate_trial)
 │   └── …                        # Terrain / humanlike-v2 / campaign code from earlier work
 ├── scripts/
@@ -54,7 +60,7 @@ for each step of the pipeline: **[docs/CONFIG_AND_PIPELINE.md](docs/CONFIG_AND_P
 │   ├── stages/periodic_v3_S1…S4.json   # Per-stage command mix, sampling and reward overrides
 │   └── terrain.yaml                    # Procedural terrain (earlier terrain work)
 ├── tests/                       # pytest suite (reward, env, trainer, terrain, campaign)
-├── docs/                        # Design notes, training plans (Vietnamese), Kaggle guide, reward doc
+├── docs/                        # Project plan (Vietnamese), config and reward docs, training report
 ├── notebooks/                   # Kaggle notebooks for the M1 baseline
 ├── assets/                      # Terrain depth-map figure
 ├── requirements-m1.in / .txt    # Pinned dependencies (Python 3.12)
