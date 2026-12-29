@@ -37,7 +37,7 @@ CASES = {
     'S4': [('stand_l', 0, 0, 0, 'stand_left'), ('stand_r', 0, 0, 0, 'stand_right'),
            ('hop_l', 0, 0, 0, 'hop_left'), ('hop_r', 0, 0, 0, 'hop_right')],
 }
-ORDER = ['S1', 'S2', 'S3', 'S4']
+ORDER = ['S1', 'S2', 'S3']
 # Gait-shape requirements (2026-12-05): a run must be a run, not a fast walk.
 # At 2.0 m/s the reward clock asks duty ~0.38, i.e. ~0.24 flight per cycle.
 # A hop (duty 0.45, feet together) needs real flight and almost no single support;
@@ -150,7 +150,7 @@ def train_block(run, a, state, stage, stage_file):
         block_dir.rename(block_dir.with_name(block_dir.name + f'_failed_{int(time.time())}'))
     block_dir.mkdir()
     cmd = [PY, '-u', str(ROOT / 'scripts/train_kaggle.py'), '--require-gpu',
-           '--v3-stage', str(stage_file), '--policy-hidden', '512', '256', '128',
+           '--v3-stage', str(stage_file), '--policy-hidden', '640', '320', '128',
            '--value-hidden', '512', '256', '128', '--privileged-critic',
            '--num-envs', str(a.num_envs), '--num-minibatches', str(a.num_minibatches),
            '--checkpoints', '10', '--seed', str(a.seed + state['block']), '--gamma', str(a.gamma),
