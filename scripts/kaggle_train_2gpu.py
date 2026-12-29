@@ -52,7 +52,7 @@ def parse_args(argv=None):
     p.add_argument('--venv', type=Path, default=DEFAULT_VENV)
     p.add_argument('--skip-setup', action='store_true')
     p.add_argument('--devices', type=int, choices=(1, 2), default=2)
-    p.add_argument('--promote', choices=('gate', 'gate-or-cap', 'fixed'), default='gate-or-cap')
+    p.add_argument('--promote', choices=('gate', 'gate-or-cap', 'fixed'), default='fixed')
     p.add_argument('--stage-blocks', type=int, nargs=3, default=[8, 16, 7], metavar=('S1', 'S2', 'S3'))
     p.add_argument('--s2-loose-blocks', type=int, default=5)
     p.add_argument('--seed', type=int, default=42)

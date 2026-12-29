@@ -23,7 +23,7 @@ def test_kaggle_2gpu_aligns_with_plan(tmp_path):
     from scripts.kaggle_train_2gpu import merge_eval_shards, parse_args, seed_run_dir_from_previous
 
     a = parse_args(['--model', 'M3'])
-    assert a.model == 'M3' and a.devices == 2 and a.difficulty == 0.25
+    assert a.model == 'M3' and a.devices == 2 and a.difficulty == 0.25 and a.promote == 'fixed'
     assert a.stage_blocks == [8, 16, 7] and a.s2_loose_blocks == 5 and a.terrain_seed == 1949594168
     assert a.terrain_stage.name == 'periodic_v3_S3.json'
 
