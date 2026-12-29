@@ -21,10 +21,12 @@ named STOP in the run directory halts it after the current block.
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import math
 import os
 from pathlib import Path
+import queue
 import subprocess
 import sys
 import time
@@ -93,17 +95,50 @@ def latest_checkpoint(train_dir):
     return cks[-1].resolve()
 
 
-def evaluate(run, block_dir, checkpoint, stage_file, cases):
-    results = {}
-    for name, vx, vy, yaw, mode in cases:
+def _visible_gpu_ids(devices):
+    raw = os.environ.get('CUDA_VISIBLE_DEVICES', '').strip()
+    if raw:
+        ids = [x.strip() for x in raw.split(',') if x.strip()]
+        if len(ids) >= devices:
+            return ids[:devices]
+    return [str(i) for i in range(devices)]
+
+
+def evaluate(run, block_dir, checkpoint, stage_file, cases, devices=1):
+    def run_case(case, gpu_id=None):
+        name, vx, vy, yaw, mode = case
         out = block_dir / f'eval_{name}'
         cmd = [PY, '-u', str(ROOT / 'scripts/train_kaggle.py'), '--eval-only', '--require-gpu',
                '--restore', str(checkpoint), '--v3-stage', str(stage_file),
                '--eval-command', str(vx), str(vy), str(yaw), '--output-dir', str(out)]
         if mode:
             cmd += ['--eval-mode', mode]
+        env = dict(os.environ)
+        if gpu_id is not None:
+            env['CUDA_VISIBLE_DEVICES'] = gpu_id
         with (block_dir / f'eval_{name}.log').open('w') as f:
-            code = subprocess.call(cmd, stdout=f, stderr=subprocess.STDOUT, cwd=ROOT)
+            code = subprocess.call(cmd, stdout=f, stderr=subprocess.STDOUT, cwd=ROOT, env=env)
+        return name, vx, vy, yaw, out, code
+
+    if devices > 1 and len(cases) > 1:
+        gpu_pool = queue.Queue()
+        for gid in _visible_gpu_ids(devices):
+            gpu_pool.put(gid)
+
+        def worker(case):
+            gid = gpu_pool.get()
+            try:
+                return run_case(case, gpu_id=gid)
+            finally:
+                gpu_pool.put(gid)
+
+        with ThreadPoolExecutor(max_workers=devices) as ex:
+            completed = list(ex.map(worker, cases))
+    else:
+        completed = [run_case(c) for c in cases]
+
+    results = {}
+    for name, vx, vy, yaw, out, code in completed:
         if code:
             results[name] = dict(error=f'exit {code}', passed=False)
             continue
@@ -168,11 +203,14 @@ def train_block(run, a, state, stage, stage_file):
     cmd = [PY, '-u', str(ROOT / 'scripts/train_kaggle.py'), '--require-gpu',
            '--v3-stage', str(stage_file), '--policy-hidden', '512', '256', '128',
            '--value-hidden', '512', '256', '128', '--privileged-critic',
+           '--devices', str(a.devices),
            '--num-envs', str(a.num_envs), '--num-minibatches', str(a.num_minibatches),
            '--checkpoints', '10', '--seed', str(a.seed + state['block']), '--gamma', str(a.gamma),
            '--log-training-metrics', '--steps', str(a.block_steps), '--output-dir', str(block_dir / 'train')]
     if a.model != 'M1':
         cmd += ['--model', a.model]
+    if a.no_zero_history_init:
+        cmd += ['--no-zero-history-init']
     if state['checkpoint']:
         cmd += ['--restore', state['checkpoint']]
     log(run, f'{stage} block {state["block"]}: training {a.block_steps:,} steps from {state["checkpoint"]}')
@@ -200,11 +238,15 @@ def main():
     p.add_argument('--last-stage', choices=ORDER, default=ORDER[-1])
     p.add_argument('--s2-loose-blocks', type=int, default=0,
                    help='Train the first N blocks of S2 with looser velocity tracking (the documented run used 5)')
-    p.add_argument('--model', choices=['M1', 'M4'], default='M1')
+    p.add_argument('--model', choices=['M1', 'M3', 'M4'], default='M1')
+    p.add_argument('--no-zero-history-init', action='store_true',
+                   help='M3: disable zero-init of history weight columns [106:]')
     p.add_argument('--patience', type=int, default=3)
     p.add_argument('--gamma', type=float, default=0.99)
     p.add_argument('--num-envs', type=int, default=8192)
     p.add_argument('--num-minibatches', type=int, default=32)
+    p.add_argument('--devices', type=int, choices=(1, 2), default=1,
+                   help='Number of GPUs (2 shards PPO via pmap and runs 2 gate evals in parallel)')
     p.add_argument('--start-stage', choices=ORDER, default='S1')
     p.add_argument('--seed', type=int, default=42)
     a = p.parse_args()
@@ -250,7 +292,7 @@ def main():
             if checkpoint is None:
                 return 1
             block_dir = run / f'{stage}_block{state["block"]:02d}'
-        results = evaluate(run, block_dir, checkpoint, stage_file, cases)
+        results = evaluate(run, block_dir, checkpoint, stage_file, cases, devices=a.devices)
         state['pending_eval'] = False
         new = score(results)
         state['history'].append(dict(stage=stage, block=state['block'], checkpoint=str(checkpoint),

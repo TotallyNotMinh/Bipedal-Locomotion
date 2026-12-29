@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Train and evaluate Unitree G1 policies (M1 MLP, M4 history encoder) with Brax PPO."""
+"""Train and evaluate Unitree G1 policies (M1 MLP, M3 history stacking, M4 history encoder) with Brax PPO."""
 
 import argparse
+import contextlib
+import dataclasses
 import functools
 import hashlib
 import importlib.metadata
@@ -37,6 +39,21 @@ def network_spec(policy_hidden=None, value_hidden=None, value_obs_key=None):
     return spec
 
 
+def zero_history_kernel(policy_params, base_dim):
+    """Zero history weight rows [base_dim:] in hidden_0 and rescale [:base_dim] to fan-in base_dim."""
+    params = dict(policy_params)
+    inner = dict(params['params'])
+    h0 = dict(inner['hidden_0'])
+    kernel = h0['kernel']
+    if kernel.shape[0] > base_dim:
+        scale = math.sqrt(kernel.shape[0] / base_dim)
+        kernel = kernel.at[:base_dim, :].multiply(scale).at[base_dim:, :].set(0.0)
+        h0['kernel'] = kernel
+        inner['hidden_0'] = h0
+        params['params'] = inner
+    return params
+
+
 def m1_network_factory(spec=None):
     from brax.training.agents.ppo import networks
     from jax.nn.initializers import lecun_uniform
@@ -49,9 +66,12 @@ def m1_network_factory(spec=None):
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--model', choices=['M1', 'M4'], default='M1',
-                   help='M4: history-encoder actor (periodic_v3 only; 512-256-128 and privileged critic by default). '
+    p.add_argument('--model', choices=['M1', 'M3', 'M4'], default='M1',
+                   help='M3: 5-step (o,a) history stacking MLP; M4: history-encoder actor '
+                        '(periodic_v3 only; 512-256-128 and privileged critic by default). '
                         'Evaluation reads the model from the checkpoint')
+    p.add_argument('--no-zero-history-init', action='store_true',
+                   help='M3: disable zero-init of history weight columns [106:] when training from scratch')
     mode = p.add_mutually_exclusive_group()
     mode.add_argument('--smoke', action='store_true', help='Two real PPO updates and short checkpoint evaluation')
     mode.add_argument('--eval-only', action='store_true', help='Run fixed-command evaluation on --restore')
@@ -107,9 +127,9 @@ def parse_args():
         p.error('--v3-stage requires --reward-profile periodic_v3')
     if a.v3_stage is not None:
         a.reward_profile = 'periodic_v3'
-    if a.model == 'M4' and not a.eval_only:
+    if a.model in ('M3', 'M4') and not a.eval_only:
         if a.reward_profile != 'periodic_v3':
-            p.error('--model M4 requires --v3-stage or --reward-profile periodic_v3')
+            p.error(f'--model {a.model} requires --v3-stage or --reward-profile periodic_v3')
         a.policy_hidden = a.policy_hidden or [512, 256, 128]
         a.value_hidden = a.value_hidden or [512, 256, 128]
         a.privileged_critic = True
@@ -226,12 +246,15 @@ def main():
         raise SystemExit('No GPU visible to JAX')
     if len(devices) < args.devices:
         raise SystemExit(f'Requested {args.devices} devices, found {len(devices)}')
+    from brax.training.agents.ppo import checkpoint as ppo_checkpoint
     restored_history = checkpoint_history(restore) if restore else 0
-    history = restored_history if args.eval_only else HISTORY if args.model == 'M4' else 0
-    if restore and history != restored_history:
+    restored_is_m4 = ('encoder_sizes' in ppo_checkpoint.load_config(restore).network_factory_kwargs) if restore else False
+    history = restored_history if args.eval_only else HISTORY if args.model in ('M3', 'M4') else 0
+    if restore and not args.eval_only and (history != restored_history or (args.model == 'M4') != restored_is_m4):
         raise SystemExit(f'--model {args.model} cannot continue from a checkpoint of a different model: {restore}')
+    use_zero_history_init = (not args.eval_only and restore is None and args.model == 'M3' and not args.no_zero_history_init)
     factory = m1_network_factory(network)
-    if history and not args.eval_only:
+    if args.model == 'M4' and not args.eval_only:
         network['encoder_sizes'] = ENCODER_SIZES
         factory = functools.partial(make_m4_networks, **network)
     mjx_env.ensure_menagerie_exists()
@@ -311,7 +334,8 @@ def main():
                    max_devices_per_host=args.devices, log_training_metrics=args.log_training_metrics)
         run.mkdir(parents=True, exist_ok=True)
         write_json(run / 'm1_config.json', {
-            'model': 'M4' if history else 'M1' if network == NETWORK else 'M1-capability', 'smoke': args.smoke, 'ppo': ppo,
+            'model': args.model if args.model in ('M3', 'M4') else ('M1' if network == NETWORK else 'M1-capability'),
+            'zero_history_init': use_zero_history_init, 'smoke': args.smoke, 'ppo': ppo,
             'network': network, 'policy_output_dim': 2 * env.action_size,
             'v3_stage_path': str(args.v3_stage.resolve()) if args.v3_stage is not None else None,
             'v3_stage_sha256': hashlib.sha256(args.v3_stage.read_bytes()).hexdigest()
@@ -342,8 +366,29 @@ def main():
             print(json.dumps(record), flush=True)
 
         save_dir = run / 'checkpoints'
-        # Scope the adapter to this invocation; no site-packages edits.
-        with patch.object(losses, 'compute_ppo_loss', with_timeout_targets(losses.compute_ppo_loss)):
+        from brax.training.agents.ppo import networks as ppo_networks
+        from src.envs.g1_v3 import STATE_DIM
+        with contextlib.ExitStack() as stack:
+            # Scope adapters to this invocation; no site-packages edits.
+            stack.enter_context(patch.object(losses, 'compute_ppo_loss', with_timeout_targets(losses.compute_ppo_loss)))
+            if use_zero_history_init:
+                orig_make = ppo_networks.make_ppo_networks
+
+                @functools.wraps(orig_make)
+                def make_with_zero_history(*m_args, **m_kwargs):
+                    nets = orig_make(*m_args, **m_kwargs)
+                    orig_init = nets.policy_network.init
+
+                    def init_zero_history(rng):
+                        return zero_history_kernel(orig_init(rng), STATE_DIM)
+
+                    return dataclasses.replace(
+                        nets,
+                        policy_network=dataclasses.replace(nets.policy_network, init=init_zero_history),
+                    )
+
+                stack.enter_context(patch.object(ppo_networks, 'make_ppo_networks', make_with_zero_history))
+                factory = m1_network_factory(network)
             train.train(env, **ppo, network_factory=factory,
                         wrap_env_fn=training_wrapper, progress_fn=progress,
                         save_checkpoint_path=str(save_dir), restore_checkpoint_path=str(restore) if restore else None)
@@ -368,7 +413,7 @@ def main():
         raise SystemExit(str(exc)) from exc
     # periodic_v3 also reports the error of the ~1 s (one gait cycle) averaged velocity.
     window = int(round(1.0 / env.dt)) if args.reward_profile == 'periodic_v3' else None
-    if args.terrain == 'mixed':
+    if args.terrain == 'mixed' and hasattr(env, 'reset_on_lane'):
         def trial(key, lane):
             return evaluate_trial(env, policy, key, horizon, reset=lambda rng: env.reset_on_lane(rng, lane),
                                   window_steps=window)
