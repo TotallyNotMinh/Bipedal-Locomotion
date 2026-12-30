@@ -1,6 +1,6 @@
 """periodic_v3: clock-based reward for stand / walk / run / hop on flat ground.
 
-Design: docs/TRAINING-PLAN-BASELINE-MLP512-VI.md, section 4; docs/REWARD_AND_CURRICULUM.md. A per-foot gait clock
+Design: docs/REWARD_AND_CURRICULUM.md. A per-foot gait clock
 (periodic reward composition, Siekmann et al. 2021) selects the gait: the
 left/right phase offset (pi for walk/run, 0 for hop) and the stance duty factor
 (a function of commanded speed). Gait rewards are dense and depend only on the
