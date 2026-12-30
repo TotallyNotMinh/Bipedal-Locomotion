@@ -41,6 +41,8 @@ def main():
     p.add_argument('--stage', type=Path, default=ROOT / 'configs/stages/periodic_v3_S4.json')
     p.add_argument('--terrain-config', type=Path, default=ROOT / 'configs/terrain.yaml')
     p.add_argument('--difficulty', type=float, default=0.5)
+    p.add_argument('--no-shin-termination', action='store_true',
+                   help='Disable shin-strike instant termination (keep torso/tilt/pelvis/lane checks)')
     p.add_argument('--categories', nargs='*', help='Default: all categories in the terrain config')
     p.add_argument('--cases', nargs='*', default=list(CASES))
     p.add_argument('--trials', type=int, default=100)
@@ -77,7 +79,8 @@ def main():
                 pass  # backward on the steep lane walks downhill; kept as a test
             t0 = time.time()
             env = G1PeriodicV3Terrain(stage, terrain_config, a.difficulty, fixed_command=cmd,
-                                      fixed_mode=mode, eval_category=category, history=history)
+                                      fixed_mode=mode, eval_category=category, history=history,
+                                      shin_termination=not a.no_shin_termination)
             window = int(round(1.0 / env.dt))
             fn = jax.jit(jax.vmap(lambda k: evaluate_trial(env, policy, k, EPISODE_LENGTH, window_steps=window)))
             outs = [jax.device_get(fn(keys[i:i + a.batch])) for i in range(0, a.trials, a.batch)]

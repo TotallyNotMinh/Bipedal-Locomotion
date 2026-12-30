@@ -200,8 +200,9 @@ def train_block(run, a, state, stage, stage_file):
         # A crashed block: keep it for inspection, retry in a fresh directory.
         block_dir.rename(block_dir.with_name(block_dir.name + f'_failed_{int(time.time())}'))
     block_dir.mkdir()
+    policy_hidden = ['640', '320', '128'] if a.model == 'M2' else ['512', '256', '128']
     cmd = [PY, '-u', str(ROOT / 'scripts/train_kaggle.py'), '--require-gpu',
-           '--v3-stage', str(stage_file), '--policy-hidden', '512', '256', '128',
+           '--v3-stage', str(stage_file), '--policy-hidden', *policy_hidden,
            '--value-hidden', '512', '256', '128', '--privileged-critic',
            '--devices', str(a.devices),
            '--num-envs', str(a.num_envs), '--num-minibatches', str(a.num_minibatches),
@@ -238,7 +239,7 @@ def main():
     p.add_argument('--last-stage', choices=ORDER, default=ORDER[-1])
     p.add_argument('--s2-loose-blocks', type=int, default=0,
                    help='Train the first N blocks of S2 with looser velocity tracking (the documented run used 5)')
-    p.add_argument('--model', choices=['M1', 'M3', 'M4'], default='M1')
+    p.add_argument('--model', choices=['M1', 'M2', 'M3', 'M4'], default='M1')
     p.add_argument('--no-zero-history-init', action='store_true',
                    help='M3: disable zero-init of history weight columns [106:]')
     p.add_argument('--patience', type=int, default=3)

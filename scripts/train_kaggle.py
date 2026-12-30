@@ -66,9 +66,10 @@ def m1_network_factory(spec=None):
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--model', choices=['M1', 'M3', 'M4'], default='M1',
-                   help='M3: 5-step (o,a) history stacking MLP; M4: history-encoder actor '
-                        '(periodic_v3 only; 512-256-128 and privileged critic by default). '
+    p.add_argument('--model', choices=['M1', 'M2', 'M3', 'M4'], default='M1',
+                   help='M1: 512-256-128 MLP; M2: 640-320-128 MLP; '
+                        'M3: 5-step (o,a) history stacking MLP; M4: history-encoder actor '
+                        '(periodic_v3 only; privileged critic by default). '
                         'Evaluation reads the model from the checkpoint')
     p.add_argument('--no-zero-history-init', action='store_true',
                    help='M3: disable zero-init of history weight columns [106:] when training from scratch')
@@ -96,6 +97,10 @@ def parse_args():
                    help='Log Brax episode metrics (returns, reward terms) to metrics.jsonl')
     p.add_argument('--terrain-config', type=Path, default=ROOT / 'configs/terrain.yaml')
     p.add_argument('--difficulty', type=float, default=0.25, help='Fixed mixed-terrain difficulty [0,1]')
+    p.add_argument('--no-shin-termination', action='store_true',
+                   help='Terrain: disable shin-strike instant termination (keep torso/tilt/pelvis/lane)')
+    p.add_argument('--friction-range', type=float, nargs=2, metavar=('MIN', 'MAX'), default=None,
+                   help='Per-env foot-floor friction randomization range [MIN, MAX], e.g. 0.4 1.2')
     p.add_argument('--eval-category', help='Evaluate one category; defaults to all in mixed eval')
     p.add_argument('--eval-command', nargs=3, type=float, metavar=('VX', 'VY', 'YAW'),
                    help='Evaluation velocity command; default 0.5 0 0')
@@ -127,10 +132,11 @@ def parse_args():
         p.error('--v3-stage requires --reward-profile periodic_v3')
     if a.v3_stage is not None:
         a.reward_profile = 'periodic_v3'
-    if a.model in ('M3', 'M4') and not a.eval_only:
+    if a.model in ('M2', 'M3', 'M4') and not a.eval_only:
         if a.reward_profile != 'periodic_v3':
             p.error(f'--model {a.model} requires --v3-stage or --reward-profile periodic_v3')
-        a.policy_hidden = a.policy_hidden or [512, 256, 128]
+        default_policy = [640, 320, 128] if a.model == 'M2' else [512, 256, 128]
+        a.policy_hidden = a.policy_hidden or default_policy
         a.value_hidden = a.value_hidden or [512, 256, 128]
         a.privileged_critic = True
     if a.privileged_critic and a.reward_profile != 'periodic_v3':
@@ -151,6 +157,10 @@ def parse_args():
         p.error('--seed must be an unsigned 32-bit integer')
     if not 0 <= a.difficulty <= 1:
         p.error('--difficulty must be in [0,1]')
+    if a.friction_range is not None:
+        lo, hi = a.friction_range
+        if not (math.isfinite(lo) and math.isfinite(hi) and 0 < lo <= hi):
+            p.error('--friction-range requires 0 < MIN <= MAX')
     if a.eval_category and not (a.eval_only and a.terrain == 'mixed'):
         p.error('--eval-category requires --eval-only --terrain mixed')
     if a.eval_command and (not a.eval_only or not all(math.isfinite(x) for x in a.eval_command)):
@@ -279,7 +289,8 @@ def main():
 
             def make_env(command=None):
                 return G1PeriodicV3Terrain(v3_stage, terrain_config, args.difficulty,
-                                           fixed_command=command, fixed_mode=args.eval_mode, history=history)
+                                           fixed_command=command, fixed_mode=args.eval_mode, history=history,
+                                           shin_termination=not args.no_shin_termination)
         else:
             def make_env(command=None):
                 return G1PeriodicV3(v3_stage, fixed_command=command, fixed_mode=args.eval_mode, history=history)
@@ -308,7 +319,8 @@ def main():
         def make_env(command=None):
             return G1TerrainM1(terrain_config, args.difficulty, fixed_command=command,
                                world_eval=args.eval_world, eval_category=args.eval_category,
-                               reward_profile=args.reward_profile)
+                               reward_profile=args.reward_profile,
+                               shin_termination=not args.no_shin_termination)
     else:
         def make_env(command=None):
             return G1M1(fixed_command=command, reward_profile=args.reward_profile)
@@ -334,7 +346,9 @@ def main():
                    max_devices_per_host=args.devices, log_training_metrics=args.log_training_metrics)
         run.mkdir(parents=True, exist_ok=True)
         write_json(run / 'm1_config.json', {
-            'model': args.model if args.model in ('M3', 'M4') else ('M1' if network == NETWORK else 'M1-capability'),
+            'model': args.model if args.model in ('M2', 'M3', 'M4') else ('M1' if network == NETWORK else 'M1-capability'),
+            'shin_termination': not args.no_shin_termination,
+            'friction_range': list(args.friction_range) if args.friction_range is not None else None,
             'zero_history_init': use_zero_history_init, 'smoke': args.smoke, 'ppo': ppo,
             'network': network, 'policy_output_dim': 2 * env.action_size,
             'v3_stage_path': str(args.v3_stage.resolve()) if args.v3_stage is not None else None,
@@ -389,8 +403,22 @@ def main():
 
                 stack.enter_context(patch.object(ppo_networks, 'make_ppo_networks', make_with_zero_history))
                 factory = m1_network_factory(network)
+            rand_fn = None
+            if args.friction_range is not None:
+                lo, hi = args.friction_range
+                pair_ids = jax.numpy.asarray(getattr(env, 'foot_pair_ids', ()), dtype=jax.numpy.int32)
+
+                def rand_fn(model, rng):
+                    @jax.vmap
+                    def _rand_one(key):
+                        f = jax.random.uniform(key, (), minval=lo, maxval=hi)
+                        return model.pair_friction.at[pair_ids, :2].set(f)
+                    in_axes = jax.tree_util.tree_map(lambda x: None, model)
+                    in_axes = in_axes.tree_replace({'pair_friction': 0})
+                    return model.tree_replace({'pair_friction': _rand_one(rng)}), in_axes
+
             train.train(env, **ppo, network_factory=factory,
-                        wrap_env_fn=training_wrapper, progress_fn=progress,
+                        wrap_env_fn=training_wrapper, randomization_fn=rand_fn, progress_fn=progress,
                         save_checkpoint_path=str(save_dir), restore_checkpoint_path=str(restore) if restore else None)
         restore = save_dir / f'{steps:012d}'
         if not restore.is_dir():

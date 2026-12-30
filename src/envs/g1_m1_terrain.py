@@ -20,7 +20,8 @@ class G1TerrainM1(G1M1):
     """Use one compiled heightfield with separate lanes, one lane per episode."""
 
     def __init__(self, config, difficulty, fixed_command=None, world_eval=False, eval_category=None,
-                 reward_profile='reference', category_weights=None, category_difficulties=None):
+                 reward_profile='reference', category_weights=None, category_difficulties=None,
+                 shin_termination=True):
         self.categories = tuple(config['terrain']['stages'])
         self.category_weights = None
         if category_weights is not None:
@@ -107,7 +108,10 @@ class G1TerrainM1(G1M1):
         self._mj_model = model
         self._mjx_model = mjx.put_model(model, impl='jax')
         self._post_init()
+        self._shin_termination = bool(shin_termination)
         self._strike_sensors = tuple(int(model.sensor_adr[model.sensor(name + '_strike').id]) for name in nonfeet)
+        self._active_strike_sensors = (self._strike_sensors if self._shin_termination
+                                       else (int(model.sensor_adr[model.sensor('terrain_torso_strike').id]),))
         self._sole_geoms = np.array([model.geom('left_foot').id, model.geom('right_foot').id])
         self._sole_points = model.geom_size[self._sole_geoms, None, :] * np.array([
             (x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 1)])
@@ -186,7 +190,7 @@ class G1TerrainM1(G1M1):
         outside = ((x < 0.7) | (x > self.span_x - 0.7) | (y < 0.7)
                    | (y > self.spawn_y[-1] + self.half_lane - 0.7)
                    | (lane_offset > self.half_lane - 0.7))
-        strike = jnp.any(data.sensordata[jnp.asarray(self._strike_sensors)] > 0)
+        strike = jnp.any(data.sensordata[jnp.asarray(self._active_strike_sensors)] > 0)
         return super()._get_termination(data) | outside | strike
 
     def step(self, state, action):

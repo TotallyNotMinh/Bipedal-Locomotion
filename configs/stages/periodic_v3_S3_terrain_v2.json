@@ -1,0 +1,35 @@
+{
+  "id": "S3_terrain_v2",
+  "profile": "periodic_v3",
+  "description": "Terrain fine-tune v2 (reuses existing S3 flat checkpoints): raises walk_clearance to 0.12 m for 8 cm rough troughs and 10.75 cm obstacles, and enables random pushes (0.1-1.0 m/s) to test proprioceptive history under perturbations.",
+  "mode_probabilities": {
+    "stand": 0.15,
+    "walk": 0.5,
+    "run": 0.35,
+    "hop": 0.0
+  },
+  "walk_speed_bins": [
+    [0.1, 0.4],
+    [0.4, 0.8],
+    [0.8, 1.4]
+  ],
+  "walk_direction_probabilities": {
+    "forward": 0.4,
+    "backward": 0.2,
+    "lateral": 0.4
+  },
+  "walk_yaw_probability": 0.5,
+  "run_vx": [1.4, 2.5],
+  "reset_noise": 0.5,
+  "push": true,
+  "push_magnitude": [0.1, 1.0],
+  "lambda_style": 0.8,
+  "lambda_reg": 0.7,
+  "gait_overrides": {
+    "track_sigma_min": 0.15,
+    "track_sigma_gain": 0.25,
+    "walk_clearance": 0.12,
+    "flight_gain": 15.0,
+    "run_ds_cost": 2.0
+  }
+}

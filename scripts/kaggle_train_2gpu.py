@@ -39,7 +39,7 @@ TERRAIN_SPLITS = (
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--model', choices=('M1', 'M3', 'M4'), default='M3')
+    p.add_argument('--model', choices=('M1', 'M2', 'M3', 'M4'), default='M3')
     p.add_argument('--no-zero-history-init', action='store_true',
                    help='M3: disable zero-init of history weight columns [106:]')
     p.add_argument('--phase', choices=('curriculum', 'zeroshot', 'terrain', 'eval', 'all'), default='all',
@@ -65,7 +65,13 @@ def parse_args(argv=None):
     p.add_argument('--patience', type=int, default=8)
     p.add_argument('--terrain-steps', type=int, default=102_400_000)
     p.add_argument('--difficulty', type=float, default=0.25)
-    p.add_argument('--terrain-stage', type=Path, default=ROOT / 'configs/stages/periodic_v3_S3.json')
+    p.add_argument('--terrain-stage', type=Path, default=ROOT / 'configs/stages/periodic_v3_S3_terrain_v2.json')
+    p.add_argument('--no-shin-termination', action='store_true',
+                   help='Terrain: disable shin-strike instant termination (keep torso/tilt/pelvis/lane)')
+    p.add_argument('--friction-range', type=float, nargs=2, metavar=('MIN', 'MAX'), default=None,
+                   help='Per-env foot-floor friction randomization range [MIN, MAX], e.g. 0.4 1.2')
+    p.add_argument('--terrain-ramp', type=str, default=None,
+                   help='Optional multi-stage difficulty:steps ramp, e.g. 0.10:51200000,0.25:102400000')
     p.add_argument('--restore', type=Path, default=None,
                    help='Explicit checkpoint for --phase zeroshot, terrain, or eval')
     p.add_argument('--max-hours', type=float, default=10.5,
@@ -79,7 +85,30 @@ def parse_args(argv=None):
         p.error('--difficulty must be in [0, 1]')
     if a.max_hours < 0:
         p.error('--max-hours must be >= 0')
+    if a.friction_range is not None and not (0 < a.friction_range[0] <= a.friction_range[1]):
+        p.error('--friction-range requires 0 < MIN <= MAX')
+    if a.terrain_ramp is not None:
+        try:
+            stages = parse_terrain_ramp(a.terrain_ramp)
+        except ValueError as exc:
+            p.error(str(exc))
+        a.difficulty = stages[-1][0]
     return a
+
+
+def parse_terrain_ramp(spec):
+    stages = []
+    for item in spec.split(','):
+        parts = item.strip().split(':')
+        if len(parts) != 2:
+            raise ValueError(f'Invalid --terrain-ramp entry {item!r}; expected DIFFICULTY:STEPS')
+        d, steps = float(parts[0]), int(parts[1])
+        if not (0. <= d <= 1.) or steps <= 0:
+            raise ValueError(f'Invalid --terrain-ramp values: difficulty={d}, steps={steps}')
+        stages.append((d, steps))
+    if not stages:
+        raise ValueError('--terrain-ramp must not be empty')
+    return stages
 
 
 def base_env():
@@ -244,8 +273,19 @@ def _model_flags(args):
     flags = ['--model', args.model]
     if args.model == 'M1':
         flags += ['--policy-hidden', '512', '256', '128', '--value-hidden', '512', '256', '128', '--privileged-critic']
+    elif args.model == 'M2':
+        flags += ['--policy-hidden', '640', '320', '128', '--value-hidden', '512', '256', '128', '--privileged-critic']
     if args.no_zero_history_init:
         flags += ['--no-zero-history-init']
+    return flags
+
+
+def _terrain_extra_flags(args, include_friction=True):
+    flags = []
+    if args.no_shin_termination:
+        flags.append('--no-shin-termination')
+    if include_friction and args.friction_range is not None:
+        flags += ['--friction-range', str(args.friction_range[0]), str(args.friction_range[1])]
     return flags
 
 
@@ -299,35 +339,42 @@ def run_curriculum(py, args, env):
 
 
 def run_terrain_finetune(py, args, env, s3_ckpt):
-    train_dir = args.run_dir / 'terrain/train'
-    final_ckpt = train_dir / f'checkpoints/{args.terrain_steps:012d}'
-    if final_ckpt.is_dir():
-        print(f'Terrain fine-tune checkpoint already exists: {final_ckpt}', flush=True)
-        return final_ckpt
-    if train_dir.exists() and any(train_dir.iterdir()):
-        cks = sorted((train_dir / 'checkpoints').glob('[0-9]*')) if (train_dir / 'checkpoints').is_dir() else []
-        if cks:
-            s3_ckpt = cks[-1].resolve()
-        train_dir = args.run_dir / f'terrain/train_resume_{int(time.time())}'
-    cmd = [
-        py, '-u', str(ROOT / 'scripts/train_kaggle.py'), '--require-gpu',
-        '--devices', str(args.devices),
-        '--terrain', 'mixed', '--difficulty', str(args.difficulty),
-        '--v3-stage', str(args.terrain_stage),
-        *_model_flags(args),
-        '--num-envs', str(args.terrain_num_envs),
-        '--num-minibatches', str(args.num_minibatches),
-        '--checkpoints', '10', '--seed', str(args.terrain_seed), '--gamma', str(args.gamma),
-        '--log-training-metrics', '--steps', str(args.terrain_steps),
-        '--restore', str(s3_ckpt),
-        '--output-dir', str(train_dir),
-    ]
-    print('Running terrain fine-tune:', ' '.join(cmd), flush=True)
-    subprocess.run(cmd, cwd=ROOT, env=env, check=True)
-    cks = sorted((train_dir / 'checkpoints').glob('[0-9]*'))
-    if not cks:
-        raise RuntimeError(f'No terrain checkpoint found in {train_dir}')
-    return cks[-1].resolve()
+    stages = parse_terrain_ramp(args.terrain_ramp) if args.terrain_ramp else [(args.difficulty, args.terrain_steps)]
+    cur_ckpt = s3_ckpt
+    for idx, (diff, steps) in enumerate(stages):
+        suffix = f'train_stage{idx + 1}_d{str(diff).replace(".", "p")}' if len(stages) > 1 else 'train'
+        train_dir = args.run_dir / 'terrain' / suffix
+        final_ckpt = train_dir / f'checkpoints/{steps:012d}'
+        if final_ckpt.is_dir():
+            print(f'Terrain fine-tune checkpoint already exists: {final_ckpt}', flush=True)
+            cur_ckpt = final_ckpt
+            continue
+        if train_dir.exists() and any(train_dir.iterdir()):
+            cks = sorted((train_dir / 'checkpoints').glob('[0-9]*')) if (train_dir / 'checkpoints').is_dir() else []
+            if cks:
+                cur_ckpt = cks[-1].resolve()
+            train_dir = args.run_dir / 'terrain' / f'{suffix}_resume_{int(time.time())}'
+        cmd = [
+            py, '-u', str(ROOT / 'scripts/train_kaggle.py'), '--require-gpu',
+            '--devices', str(args.devices),
+            '--terrain', 'mixed', '--difficulty', str(diff),
+            '--v3-stage', str(args.terrain_stage),
+            *_model_flags(args),
+            *_terrain_extra_flags(args, include_friction=True),
+            '--num-envs', str(args.terrain_num_envs),
+            '--num-minibatches', str(args.num_minibatches),
+            '--checkpoints', '10', '--seed', str(args.terrain_seed + idx), '--gamma', str(args.gamma),
+            '--log-training-metrics', '--steps', str(steps),
+            '--restore', str(cur_ckpt),
+            '--output-dir', str(train_dir),
+        ]
+        print(f'Running terrain fine-tune ({idx + 1}/{len(stages)}, d={diff}, steps={steps:,}):', ' '.join(cmd), flush=True)
+        subprocess.run(cmd, cwd=ROOT, env=env, check=True)
+        cks = sorted((train_dir / 'checkpoints').glob('[0-9]*'))
+        if not cks:
+            raise RuntimeError(f'No terrain checkpoint found in {train_dir}')
+        cur_ckpt = cks[-1].resolve()
+    return cur_ckpt
 
 
 def run_terrain_eval(py, args, env, ckpt, out_dir):
@@ -343,6 +390,7 @@ def run_terrain_eval(py, args, env, ckpt, out_dir):
                 '--difficulty', str(args.difficulty),
                 '--categories', *TERRAIN_SPLITS[gpu_idx],
                 '--cases', *TERRAIN_CASES,
+                *_terrain_extra_flags(args, include_friction=False),
                 '--out', str(shard_dirs[gpu_idx]),
             ]
             subprocess.run(cmd, cwd=ROOT, env=sub_env, check=True)
@@ -358,6 +406,7 @@ def run_terrain_eval(py, args, env, ckpt, out_dir):
             '--stage', str(args.terrain_stage),
             '--difficulty', str(args.difficulty),
             '--cases', *TERRAIN_CASES,
+            *_terrain_extra_flags(args, include_friction=False),
             '--out', str(out_dir),
         ]
         subprocess.run(cmd, cwd=ROOT, env=env, check=True)

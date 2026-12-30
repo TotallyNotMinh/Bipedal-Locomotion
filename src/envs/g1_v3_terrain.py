@@ -28,9 +28,10 @@ from src.envs import periodic_v3_reward as v3
 
 class G1PeriodicV3Terrain(G1PeriodicV3):
     def __init__(self, stage, terrain_config, difficulty, fixed_command=None, fixed_mode=None,
-                 eval_category=None, eval_spawn_x=20.0, gait=v3.DEFAULT_GAIT, history=0):
+                 eval_category=None, eval_spawn_x=20.0, gait=v3.DEFAULT_GAIT, history=0,
+                 shin_termination=True):
         # Existing terrain, unchanged: same config, same seed, same lanes.
-        self.terrain = G1TerrainM1(terrain_config, difficulty)
+        self.terrain = G1TerrainM1(terrain_config, difficulty, shin_termination=shin_termination)
         self.categories = self.terrain.categories
         self.difficulty = float(difficulty)
         self.eval_lane = None if eval_category is None else self.categories.index(eval_category)
@@ -49,7 +50,8 @@ class G1PeriodicV3Terrain(G1PeriodicV3):
             self._config.periodic_v3 = {**self._v3_record(), 'terrain': {
                 'categories': list(self.categories), 'difficulty': self.difficulty,
                 'seed': int(terrain_config['terrain'].get('seed', 42)),
-                'eval_category': eval_category}}
+                'eval_category': eval_category,
+                'shin_termination': bool(shin_termination)}}
 
     def ground_height(self, x, y):
         return self.terrain.ground_height(x, y)

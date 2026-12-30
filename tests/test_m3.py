@@ -25,7 +25,7 @@ def test_kaggle_2gpu_aligns_with_plan(tmp_path):
     a = parse_args(['--model', 'M3'])
     assert a.model == 'M3' and a.devices == 2 and a.difficulty == 0.25 and a.promote == 'fixed'
     assert a.stage_blocks == [8, 16, 7] and a.s2_loose_blocks == 5 and a.terrain_seed == 1949594168
-    assert a.terrain_stage.name == 'periodic_v3_S3.json'
+    assert a.terrain_stage.name == 'periodic_v3_S3_terrain_v2.json'
 
     prev = tmp_path / 'prev'
     ckpt = prev / 'S2_block03/train/checkpoints/000049152000'
